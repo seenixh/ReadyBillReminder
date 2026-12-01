@@ -97,6 +97,58 @@ public sealed class StorageTests : IDisposable
     }
 
     [Fact]
+    public void A_bills_file_that_stays_locked_blocks_start_up_instead_of_starting_empty()
+    {
+        new JsonDataStore(_dir).Save(Sample());
+        var store = new JsonDataStore(_dir, accessAttempts: 2, retryDelay: TimeSpan.FromMilliseconds(10));
+
+        using (new FileStream(store.DataPath, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            var blocked = store.Load();
+            Assert.NotNull(blocked.Blocked);
+            Assert.Contains("in use", blocked.Blocked);
+        }
+
+        // Once the other program lets go, everything loads as normal.
+        var result = store.Load();
+        Assert.Null(result.Blocked);
+        Assert.Equal("Electric", Assert.Single(result.Data.Bills).Name);
+    }
+
+    [Fact]
+    public void A_bills_file_locked_only_briefly_is_read_after_a_retry()
+    {
+        new JsonDataStore(_dir).Save(Sample());
+        var store = new JsonDataStore(_dir, accessAttempts: 20, retryDelay: TimeSpan.FromMilliseconds(50));
+
+        var lockFile = new FileStream(store.DataPath, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+        var release = Task.Run(async () =>
+        {
+            await Task.Delay(200);
+            lockFile.Dispose();
+        });
+
+        var result = store.Load();
+        release.Wait();
+        Assert.Null(result.Blocked);
+        Assert.Equal("Electric", Assert.Single(result.Data.Bills).Name);
+    }
+
+    [Fact]
+    public void A_folder_that_cannot_be_written_blocks_start_up()
+    {
+        new JsonDataStore(_dir).Save(Sample());
+        // Occupy the exact name of the write-check file with a folder, so the check can't write there.
+        Directory.CreateDirectory(Path.Combine(_dir, $".write-check-{Environment.ProcessId}.tmp"));
+        var store = new JsonDataStore(_dir, accessAttempts: 2, retryDelay: TimeSpan.FromMilliseconds(10));
+
+        var result = store.Load();
+        Assert.NotNull(result.Blocked);
+        Assert.Contains("can't save", result.Blocked);
+        Assert.Empty(result.Data.Bills);
+    }
+
+    [Fact]
     public void Odd_values_in_a_hand_edited_file_are_repaired()
     {
         Directory.CreateDirectory(_dir);

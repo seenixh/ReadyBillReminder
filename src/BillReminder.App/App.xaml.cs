@@ -55,17 +55,38 @@ public partial class App : Application
 
         var store = new JsonDataStore(DataDirectory);
         LoadResult load;
-        try
+        while (true)
         {
-            load = store.Load();
-        }
-        catch (Exception ex)
-        {
-            Log.Error("Loading data failed", ex);
-            MessageBox.Show($"Ready Bill Reminder couldn't open its data folder:\n{DataDirectory}\n\n{ex.Message}",
-                "Ready Bill Reminder", MessageBoxButton.OK, MessageBoxImage.Error);
-            Shutdown();
-            return;
+            try
+            {
+                load = store.Load();
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Loading data failed", ex);
+                MessageBox.Show($"Ready Bill Reminder couldn't open its data folder:\n{DataDirectory}\n\n{ex.Message}",
+                    "Ready Bill Reminder", MessageBoxButton.OK, MessageBoxImage.Error);
+                Shutdown();
+                return;
+            }
+
+            if (load.Blocked is null) break;
+
+            // Never start without the real bills: it would look like they were gone, and a later save could
+            // overwrite them with an empty list.
+            Log.Error("Bills couldn't be reached: " + load.Blocked, null);
+            var answer = MessageBox.Show(
+                "Ready Bill Reminder can't open your bills right now, so it hasn't started. Your bills are safe.\n\n" +
+                load.Blocked + "\n\n" +
+                $"Your bills are in:\n{store.DataPath}\n\n" +
+                "Close any program that might be using that file and click Retry. If this keeps happening, " +
+                "start Ready Bill Reminder from the Start menu.",
+                "Ready Bill Reminder", MessageBoxButton.RetryCancel, MessageBoxImage.Warning);
+            if (answer != MessageBoxResult.Retry)
+            {
+                Shutdown();
+                return;
+            }
         }
 
         Service = new BillService(store, new SystemClock(), load.Data);

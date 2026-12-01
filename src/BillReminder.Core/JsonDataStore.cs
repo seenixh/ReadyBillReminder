@@ -12,7 +12,12 @@ public interface IDataStore
 /// <param name="Data">The loaded data (empty on first run).</param>
 /// <param name="Warning">Set when the main file was unreadable and data was recovered (or couldn't be).</param>
 /// <param name="Recovered">True when the data came from a backup and should be re-saved.</param>
-public sealed record LoadResult(AppData Data, string? Warning, bool Recovered);
+/// <param name="Blocked">
+/// Set when the bills can't be reached right now: the file is in use or access is denied, or the folder can't be
+/// written. The app must not start with this result, because it would show no bills and could later save an empty
+/// list over the real ones.
+/// </param>
+public sealed record LoadResult(AppData Data, string? Warning, bool Recovered, string? Blocked = null);
 
 /// <summary>
 /// Stores everything in one JSON file, written so a crash or power cut can never leave it half-written:
@@ -32,9 +37,25 @@ public sealed class JsonDataStore : IDataStore
         AllowTrailingCommas = true,
     };
 
-    public JsonDataStore(string directory)
+    private enum ReadOutcome
+    {
+        Ok,
+        Missing,
+        Corrupt,
+        /// <summary>The file exists but couldn't be opened (in use, or access denied).</summary>
+        Inaccessible,
+    }
+
+    private readonly int _accessAttempts;
+    private readonly TimeSpan _retryDelay;
+
+    /// <param name="accessAttempts">How many times to try a file that's in use before giving up (it's often briefly
+    /// locked by antivirus, backup, or sync software, especially right after Windows starts).</param>
+    public JsonDataStore(string directory, int accessAttempts = 8, TimeSpan? retryDelay = null)
     {
         DirectoryPath = directory;
+        _accessAttempts = Math.Max(1, accessAttempts);
+        _retryDelay = retryDelay ?? TimeSpan.FromMilliseconds(250);
     }
 
     public string DirectoryPath { get; }
@@ -47,9 +68,18 @@ public sealed class JsonDataStore : IDataStore
     {
         Directory.CreateDirectory(DirectoryPath);
 
-        if (TryRead(DataPath, out var data)) return new LoadResult(data, null, false);
+        // Only trust what we read if we can also write here. A folder that can't be written (blocked by security
+        // software, a sandbox, or permissions) can also hide the real bills, and starting "empty" there would be
+        // wrong and risky.
+        if (CheckWritable() is { } writeProblem)
+            return new LoadResult(new AppData(), null, false, $"It can't save to its data folder ({writeProblem}).");
 
-        bool mainExists = File.Exists(DataPath);
+        var outcome = ReadWithRetry(DataPath, out var data, out var readProblem);
+        if (outcome == ReadOutcome.Ok) return new LoadResult(data, null, false);
+        if (outcome == ReadOutcome.Inaccessible)
+            return new LoadResult(new AppData(), null, false, $"Your bills file is in use by another program or can't be opened ({readProblem}).");
+
+        bool mainExists = outcome == ReadOutcome.Corrupt;
         string? corruptCopy = null;
         if (mainExists)
         {
@@ -59,7 +89,7 @@ public sealed class JsonDataStore : IDataStore
 
         foreach (var candidate in BackupCandidates())
         {
-            if (!TryRead(candidate, out data)) continue;
+            if (ReadWithRetry(candidate, out data, out _) != ReadOutcome.Ok) continue;
 
             var why = mainExists ? "couldn't be read" : "was missing";
             return new LoadResult(
@@ -147,23 +177,64 @@ public sealed class JsonDataStore : IDataStore
         foreach (var file in old) File.Delete(file);
     }
 
-    private static bool TryRead(string path, out AppData data)
+    /// <summary>Reads a data file, retrying while it's in use. Tells "can't open it" apart from "it's damaged".</summary>
+    private ReadOutcome ReadWithRetry(string path, out AppData data, out string? problem)
     {
         data = null!;
-        try
+        problem = null;
+        for (int attempt = 1; ; attempt++)
         {
-            if (!File.Exists(path)) return false;
-            var bytes = File.ReadAllBytes(path);
-            var parsed = JsonSerializer.Deserialize<AppData>(bytes, JsonOptions);
-            if (parsed is null) return false;
-            parsed.Normalize();
-            data = parsed;
-            return true;
+            if (!File.Exists(path)) return ReadOutcome.Missing;
+
+            byte[] bytes;
+            try
+            {
+                bytes = File.ReadAllBytes(path);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                problem = ex.Message;
+                if (attempt >= _accessAttempts) return ReadOutcome.Inaccessible;
+                Thread.Sleep(_retryDelay);
+                continue;
+            }
+
+            try
+            {
+                var parsed = JsonSerializer.Deserialize<AppData>(bytes, JsonOptions);
+                if (parsed is null) return ReadOutcome.Corrupt;
+                parsed.Normalize();
+                data = parsed;
+                return ReadOutcome.Ok;
+            }
+            catch (Exception ex) when (ex is JsonException or NotSupportedException or ArgumentException)
+            {
+                problem = ex.Message;
+                return ReadOutcome.Corrupt;
+            }
         }
-        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException)
+    }
+
+    /// <summary>Writes and deletes a tiny file to prove the folder is writable. Returns the problem, or null if fine.</summary>
+    private string? CheckWritable()
+    {
+        var probe = Path.Combine(DirectoryPath, $".write-check-{Environment.ProcessId}.tmp");
+        string? problem = null;
+        for (int attempt = 1; attempt <= _accessAttempts; attempt++)
         {
-            return false;
+            try
+            {
+                File.WriteAllBytes(probe, [1]);
+                File.Delete(probe);
+                return null;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                problem = ex.Message;
+                if (attempt < _accessAttempts) Thread.Sleep(_retryDelay);
+            }
         }
+        return problem;
     }
 
     /// <summary>Antivirus and indexers can briefly lock files; try a few times before giving up.</summary>
