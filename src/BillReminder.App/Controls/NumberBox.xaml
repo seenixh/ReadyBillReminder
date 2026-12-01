@@ -1,0 +1,14 @@
+<UserControl x:Class="BillReminder.App.Controls.NumberBox"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <StackPanel Orientation="Horizontal">
+        <RepeatButton x:Name="DownButton" Style="{StaticResource StepButton}" Content="−" Click="Down_Click"
+                      AutomationProperties.Name="Decrease" ToolTip="Fewer" />
+        <TextBox FontSize="16" VerticalAlignment="Center" x:Name="Box" Width="64" Margin="6,0" TextAlignment="Center" VerticalContentAlignment="Center"
+                 MaxLength="4" PreviewTextInput="Box_PreviewTextInput" TextChanged="Box_TextChanged"
+                 LostKeyboardFocus="Box_LostKeyboardFocus" PreviewKeyDown="Box_PreviewKeyDown"
+                 MouseWheel="Box_MouseWheel" DataObject.Pasting="Box_Pasting" />
+        <RepeatButton x:Name="UpButton" Style="{StaticResource StepButton}" Content="+" Click="Up_Click"
+                      AutomationProperties.Name="Increase" ToolTip="More" />
+    </StackPanel>
+</UserControl>

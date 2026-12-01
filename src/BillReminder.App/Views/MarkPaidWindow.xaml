@@ -1,0 +1,56 @@
+<Window x:Class="BillReminder.App.Views.MarkPaidWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="clr-namespace:BillReminder.App.Controls"
+        Title="Mark as paid" Width="470" Icon="/Assets/app.ico"
+        Style="{StaticResource DialogWindow}">
+    <StackPanel Margin="26,20,26,22">
+        <TextBlock Text="Mark as paid" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource PaidFg}" />
+        <TextBlock x:Name="NameText" FontSize="22" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="0,2,0,0" />
+        <TextBlock x:Name="DueText" FontSize="15" Foreground="{DynamicResource TextSecondary}" Margin="0,2,0,16" />
+
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="140" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <StackPanel VerticalAlignment="Center" Margin="0,0,0,12">
+                <TextBlock Text="Amount paid" Style="{StaticResource FieldLabel}" />
+                <TextBlock Text="optional" Style="{StaticResource Hint}" />
+            </StackPanel>
+            <TextBox FontSize="16" VerticalAlignment="Center" Grid.Column="1" x:Name="AmountBox" Width="170" HorizontalAlignment="Left" Margin="0,0,0,12"
+                     AutomationProperties.Name="Amount paid (optional)" />
+
+            <TextBlock Grid.Row="1" Text="Paid on" Style="{StaticResource FieldLabel}" />
+            <c:DateField Grid.Row="1" Grid.Column="1" x:Name="PaidOnField" Width="250" HorizontalAlignment="Left"
+                         AutomationName="Paid on" />
+        </Grid>
+
+        <Border Background="{DynamicResource PaidBg}" CornerRadius="8" Padding="12,9" Margin="0,18,0,0">
+            <DockPanel>
+                <TextBlock Text="&#xE73E;" FontFamily="{StaticResource IconFont}" FontSize="16" Foreground="{DynamicResource PaidFg}"
+                           VerticalAlignment="Top" Margin="0,2,10,0" />
+                <TextBlock x:Name="NextText" TextWrapping="Wrap" FontSize="15" />
+            </DockPanel>
+        </Border>
+
+        <TextBlock x:Name="ErrorText" Foreground="{DynamicResource OverdueFg}" FontWeight="SemiBold" TextWrapping="Wrap"
+                   Margin="0,10,0,0" Visibility="Collapsed" />
+
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
+            <Button Content="Cancel" Style="{StaticResource BaseButton}" IsCancel="True" MinWidth="90" Margin="0,0,10,0" />
+            <Button x:Name="ConfirmButton" Style="{StaticResource SuccessButton}" IsDefault="True" Click="Confirm_Click" MinWidth="130"
+                    AutomationProperties.Name="Mark paid">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="&#xE73E;" FontFamily="{StaticResource IconFont}" FontSize="13" VerticalAlignment="Center" Margin="0,0,8,0" />
+                    <TextBlock Text="Mark paid" />
+                </StackPanel>
+            </Button>
+        </StackPanel>
+    </StackPanel>
+</Window>

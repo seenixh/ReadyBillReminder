@@ -1,0 +1,99 @@
+# Ready Bill Reminder
+
+A compact Windows bill reminder that lives in the system tray. It glows when a bill needs attention, so a reminder is hard to miss.
+
+**GitHub:** https://github.com/seenixh/ready-bill-reminder · **Download:** [latest release](https://github.com/seenixh/ready-bill-reminder/releases/latest)
+
+- **Left pane:** **Due now** (bills whose reminder has started, plus anything due today or overdue) with a **Pay** button. Below it, **Upcoming**: each bill shows "Due in N days · date", plus "Paid $X on date" if it was paid in the last month. It sorts by date due, date paid, or name, and the button next to the sort flips the order. Drag the divider to resize the left side; double-click it to reset.
+- **Right pane:** a month calendar with every bill on its due date: paid (✓ green), due or overdue (amber/red), and future repeats (grey).
+- **Tray:** minimize or close the window and it keeps running in the tray. The icon pulses **amber** when bills are due and **red** when one is overdue. Right-click it and choose **Dismiss glow**.
+- **Desktop widget:** a small **Bills due** card on the desktop, with a mini calendar.
+
+## Install
+
+1. Download **`ReadyBillReminder-Setup-<version>.exe`** from the [latest release](https://github.com/seenixh/ready-bill-reminder/releases/latest) and run it. It installs just for you (no administrator prompt) into `%LOCALAPPDATA%\Programs\Ready Bill Reminder` and adds a Start menu entry.
+2. From then on it starts quietly in the tray each time you sign in to Windows (you can turn this off in Settings).
+3. **Recommended:** Windows 11 hides new tray icons. Open **Settings › Personalization › Taskbar › Other system tray icons** and turn **Ready Bill Reminder** on so the glow is always visible. The app has a button for this.
+
+A portable `ReadyBillReminder.exe` is also attached to each release; it is a single self-contained file (no .NET install needed).
+
+### Updates
+
+The app checks GitHub for a new release about once a day (Settings › **About & updates**, where you can also check right away or turn this off). When one is available it says so in the tray and with an **Install update** bar in the main window. Installing downloads the new installer, verifies its SHA-256 checksum against the one published with the release, closes the app, updates it, and starts it again. Your bills and settings are kept.
+
+The update check is a plain, anonymous request to the public GitHub API; nothing about you or your bills is sent.
+
+### Uninstall
+
+**Settings › Apps › Installed apps › Ready Bill Reminder › Uninstall.** Your bills are left in `%APPDATA%\BillReminder` in case you reinstall; delete that folder to remove them too.
+
+## Using it
+
+| To… | Do this |
+|---|---|
+| Add a bill | **Add bill** (or Ctrl+N), or click a calendar day › *Add a bill due this day* |
+| Set the reminder | *Notify me*: **N days before** the due date, or pick the reminder **date** directly. Optionally tick **At a set time** (otherwise your default time, 9:00 AM, is used). The dialog spells out exactly when you'll be reminded and the next few due dates. |
+| Repeat | One time, Weekly, Bi-weekly, Monthly, Every 2 months, Yearly, or Custom (every N days/weeks/months/years) |
+| Mark paid | **Pay** on a bill that's due (it shows "✓ Mark paid" when you point at it), or right-click / **⋯** on any bill. Enter the amount paid (optional) and the date. Repeating bills move to their next due date. |
+| See payment history | Click a bill in **Upcoming**: it opens to list every date you paid it and the amount (if entered). Click it again or press Esc to close. |
+| Undo a payment | Right after marking paid, click **Undo** on the green bar at the top. Later: open the bill's history and click **Undo** next to the latest payment, or right-click › **Undo paid status**. |
+| Stop paying a bill | Right-click (or ⋯) › **Hide**, or **Hide** in the Edit window. Hidden bills keep their history but never remind you and leave Due now and the calendar. Tick **Show hidden bills** under Upcoming to see them, then right-click › **Unhide**. |
+| Fix a mistake | Right-click › **Edit** or **Delete** |
+| Stop the glow | Right-click the tray icon › **Dismiss glow**. It comes back with that bill's next reminder. |
+| Desktop widget | Shows the bills due with **Pay** buttons; its outline turns amber/red when bills are due/overdue. Drag to move, double-click to open the app, ⋯ for options. The calendar button opens a mini month calendar (blue dot = unpaid bill that day, black dot = paid; hover a date to list its bills). Sizes: Small, Medium (default), Large, Extra large. It sits behind your apps (Win+D shows it) unless you choose **Keep on top**. Turn it on/off from the tray menu or **Settings**. |
+| Change the look | **Settings › Theme**: Light, Light grey, Medium grey, Dark grey, Dark, or Black & gold. The change shows as soon as you pick one; **Cancel** puts the old theme back. |
+
+## Why the reminders can be trusted
+
+- **Clock-based, not timer-based.** Every 15 seconds (and right after waking from sleep, unlocking, a clock or time-zone change, or any edit) the app asks *"what should be showing right now?"*. Sleep, hibernate, and long uptimes can't make it drift.
+- **Missed reminders are caught up.** If the PC was off when a reminder was due, it appears as soon as the app starts. Each reminder is recorded on disk so it is shown once, not repeated after a restart.
+- **Daily nudges until paid** (Settings). When this is off, you're still reminded once more on the due date.
+- **A pop-up that stays put.** Windows notifications can be swallowed by Do Not Disturb/Focus. The corner pop-up stays until you close it.
+- **Correct dates.** A bill due on the 31st comes back to the 31st after February. Feb 29 is handled. Every edit re-checks the schedule.
+- **Starts with Windows** and only one copy runs at a time (a second launch just opens the first).
+- **Safe saving.** Every change is written to disk immediately and atomically, so a crash or power cut can't corrupt the file. The previous version is kept as `bills.json.bak`, plus a dated copy for each of the last 30 days. A damaged file is recovered automatically from the newest good backup.
+
+## Your data
+
+Everything is in `%APPDATA%\BillReminder\` (Settings › *Open data folder*):
+
+- `bills.json`: your bills, payments, and settings (plain JSON)
+- `bills.json.bak`, `backups\`: automatic backups
+- `log.txt`: a short diagnostic log
+
+## Building from source
+
+Requires the .NET 10 SDK and, for the installer, [Inno Setup 6](https://jrsoftware.org/isdl.php).
+
+```powershell
+dotnet test                                                    # dates, reminders, storage, releases
+powershell -ExecutionPolicy Bypass -File tools\publish.ps1     # tests, the .exe, the installer and its checksum in dist\
+dotnet run --project src\BillReminder.App -- --data-dir .\sample-data   # try it on a separate data folder
+```
+
+`--data-dir <folder>` runs a separate copy with its own data, and it never registers itself to start with Windows, which makes it handy for testing. `--tray` starts hidden in the tray.
+
+### Making a release
+
+1. Bump `<Version>` in `src/BillReminder.App/BillReminder.App.csproj`.
+2. Run `tools\publish.ps1`.
+3. Create a GitHub release tagged `v<version>` and attach the three files from `dist\`: `ReadyBillReminder-Setup-<version>.exe`, its `.sha256`, and `ReadyBillReminder.exe`. Installed copies pick it up within a day.
+
+### Icon
+
+The icon (black-and-gold calendar with "$") is drawn in code in `src/BillReminder.App/Services/IconFactory.cs`, which also makes the tray icon and its glow. After changing it, regenerate the program icon with `dotnet run --project tools/IconTool -- ico src/BillReminder.App/Assets/app.ico`.
+
+## Project layout
+
+```
+src/BillReminder.Core/    Platform-neutral logic: bills, recurrence math, reminder rules, JSON storage, release parsing
+src/BillReminder.App/     Windows app (WPF): windows, dialogs, tray icon and glow, scheduler, startup, updater
+tests/                    xUnit tests for the core
+installer/                Inno Setup script
+tools/                    publish.ps1 (release build), IconTool (draws app.ico and icon previews)
+design/                   icon option sheets
+```
+
+## Android later
+
+`BillReminder.Core` has no Windows dependencies, so an Android app (.NET MAUI) can reuse the same bill, recurrence, and reminder logic and the same `bills.json` format. Android needs its own delivery mechanism for dependable alerts: exact alarms (`AlarmManager.setExactAndAllowWhileIdle`), a boot receiver that re-schedules after a restart, and a high-priority notification channel.

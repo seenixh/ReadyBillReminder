@@ -1,0 +1,215 @@
+using System.Text.Json.Serialization;
+
+namespace BillReminder.Core;
+
+/// <summary>A bill the user wants to be reminded about.</summary>
+public sealed class Bill
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+
+    public string Name { get; set; } = "";
+
+    /// <summary>Expected amount, if the user entered one.</summary>
+    public decimal? Amount { get; set; }
+
+    /// <summary>The current due date: the oldest occurrence that has not been paid yet.</summary>
+    public DateOnly DueDate { get; set; }
+
+    /// <summary>
+    /// The date the repeating schedule is measured from. Occurrences are always computed as
+    /// anchor + n × interval, so a bill due on the 31st returns to the 31st after a short month
+    /// instead of drifting to the 28th.
+    /// </summary>
+    public DateOnly AnchorDate { get; set; }
+
+    public Recurrence Recurrence { get; set; } = new();
+
+    /// <summary>How many days before the due date the reminder starts.</summary>
+    public int RemindDaysBefore { get; set; } = 3;
+
+    /// <summary>Time of day for the reminder. Null means "use the default reminder time".</summary>
+    public TimeOnly? RemindTime { get; set; }
+
+    /// <summary>True once a one-time bill has been paid.</summary>
+    public bool IsCompleted { get; set; }
+
+    /// <summary>
+    /// A bill the user no longer pays. It keeps its history but gets no reminders and is left out of
+    /// "Due now", the calendar, and (unless asked for) the Upcoming list.
+    /// </summary>
+    public bool IsHidden { get; set; }
+
+    public DateOnly? HiddenOn { get; set; }
+
+    /// <summary>Payment history, oldest first.</summary>
+    public List<Payment> Payments { get; set; } = [];
+
+    /// <summary>Bookkeeping that makes sure each reminder is shown, and shown only as often as intended.</summary>
+    public ReminderState Reminder { get; set; } = new();
+
+    public DateTime CreatedAt { get; set; }
+
+    [JsonIgnore]
+    public Payment? LastPayment => Payments.Count == 0 ? null : Payments[^1];
+}
+
+public sealed class Payment
+{
+    /// <summary>The due date (occurrence) this payment covered.</summary>
+    public DateOnly DueDate { get; set; }
+
+    /// <summary>The day the user says they paid.</summary>
+    public DateOnly PaidOn { get; set; }
+
+    public decimal? AmountPaid { get; set; }
+
+    /// <summary>When the payment was recorded in the app.</summary>
+    public DateTime RecordedAt { get; set; }
+
+    /// <summary>
+    /// Reminder bookkeeping from before this payment, so undoing a payment
+    /// doesn't re-announce a reminder the user already saw.
+    /// </summary>
+    public ReminderState? PriorReminder { get; set; }
+}
+
+public sealed class ReminderState
+{
+    /// <summary>The due date the first reminder notice was shown for.</summary>
+    public DateOnly? NotifiedForDue { get; set; }
+
+    /// <summary>The calendar day the most recent notice was shown.</summary>
+    public DateOnly? LastNotifiedOn { get; set; }
+
+    /// <summary>The exact time the most recent notice was shown.</summary>
+    public DateTime? LastNotifiedAt { get; set; }
+
+    /// <summary>The due date the tray glow was dismissed for.</summary>
+    public DateOnly? GlowDismissedForDue { get; set; }
+
+    /// <summary>When the tray glow was dismissed. The glow returns with the next notice.</summary>
+    public DateTime? GlowDismissedAt { get; set; }
+
+    public ReminderState Clone() => (ReminderState)MemberwiseClone();
+}
+
+public enum UpcomingSort
+{
+    DueDate,
+    DatePaid,
+    Name,
+}
+
+public enum WidgetSize
+{
+    Small,
+    Medium,
+    Large,
+    ExtraLarge,
+}
+
+public enum AppTheme
+{
+    Light,
+    LightGrey,
+    MediumGrey,
+    DarkGrey,
+    Dark,
+    BlackGold,
+}
+
+public sealed class WindowBounds
+{
+    public double Left { get; set; }
+    public double Top { get; set; }
+    public double Width { get; set; }
+    public double Height { get; set; }
+}
+
+public sealed class AppSettings
+{
+    public TimeOnly DefaultRemindTime { get; set; } = new(9, 0);
+    public int DefaultRemindDaysBefore { get; set; } = 3;
+    public bool RepeatDailyUntilPaid { get; set; } = true;
+    public bool ShowReminderPopup { get; set; } = true;
+    public bool StartWithWindows { get; set; } = true;
+    public bool CloseToTray { get; set; } = true;
+    public UpcomingSort UpcomingSort { get; set; } = UpcomingSort.DueDate;
+
+    /// <summary>Flips the natural order (soonest due / most recently paid / A–Z first).</summary>
+    public bool UpcomingSortReversed { get; set; }
+
+    public bool ShowPaidBills { get; set; }
+    public bool ShowHiddenBills { get; set; }
+    public AppTheme Theme { get; set; } = AppTheme.Light;
+
+    public const double DefaultLeftPaneWidth = 370;
+    public double LeftPaneWidth { get; set; } = DefaultLeftPaneWidth;
+
+    /// <summary>Show the small "Bills due" widget on the desktop.</summary>
+    public bool ShowDesktopWidget { get; set; } = true;
+
+    /// <summary>Keep the widget above other windows (otherwise it sits on the desktop, behind apps).</summary>
+    public bool WidgetOnTop { get; set; }
+
+    public double? WidgetLeft { get; set; }
+    public double? WidgetTop { get; set; }
+    public WidgetSize WidgetSize { get; set; } = WidgetSize.Medium;
+
+    /// <summary>Show the small month calendar under the widget's bill list.</summary>
+    public bool WidgetShowCalendar { get; set; }
+
+    /// <summary>Look for a newer release on GitHub about once a day.</summary>
+    public bool AutoCheckForUpdates { get; set; } = true;
+    public DateTime? LastUpdateCheck { get; set; }
+    public bool TrayTipDismissed { get; set; }
+    public bool TrayRunningTipShown { get; set; }
+    public WindowBounds? Window { get; set; }
+}
+
+/// <summary>Everything the app stores on disk.</summary>
+public sealed class AppData
+{
+    public const int CurrentVersion = 1;
+
+    public int Version { get; set; } = CurrentVersion;
+    public List<Bill> Bills { get; set; } = [];
+    public AppSettings Settings { get; set; } = new();
+
+    /// <summary>Repairs missing or out-of-range values so a hand-edited or older file can't break the app.</summary>
+    public void Normalize()
+    {
+        Bills ??= [];
+        Settings ??= new AppSettings();
+        Bills.RemoveAll(b => b is null);
+
+        var seen = new HashSet<Guid>();
+        foreach (var bill in Bills)
+        {
+            if (bill.Id == Guid.Empty || !seen.Add(bill.Id))
+            {
+                bill.Id = Guid.NewGuid();
+                seen.Add(bill.Id);
+            }
+
+            bill.Name = string.IsNullOrWhiteSpace(bill.Name) ? "Untitled bill" : bill.Name.Trim();
+            bill.Recurrence ??= Recurrence.Of(RecurrenceKind.OneTime);
+            if (bill.Recurrence.Interval < 1) bill.Recurrence.Interval = 1;
+            bill.Payments ??= [];
+            bill.Payments.RemoveAll(p => p is null);
+            bill.Reminder ??= new ReminderState();
+            bill.RemindDaysBefore = Math.Clamp(bill.RemindDaysBefore, 0, BillInput.MaxRemindDays);
+            if (bill.AnchorDate == default || bill.AnchorDate > bill.DueDate) bill.AnchorDate = bill.DueDate;
+            if (bill.Amount < 0) bill.Amount = null;
+        }
+
+        Settings.DefaultRemindDaysBefore = Math.Clamp(Settings.DefaultRemindDaysBefore, 0, BillInput.MaxRemindDays);
+        if (!Enum.IsDefined(Settings.UpcomingSort)) Settings.UpcomingSort = UpcomingSort.DueDate;
+        if (!Enum.IsDefined(Settings.Theme)) Settings.Theme = AppTheme.Light;
+        if (!Enum.IsDefined(Settings.WidgetSize)) Settings.WidgetSize = WidgetSize.Medium;
+        if (double.IsNaN(Settings.LeftPaneWidth) || Settings.LeftPaneWidth is < 200 or > 1500)
+            Settings.LeftPaneWidth = AppSettings.DefaultLeftPaneWidth;
+        if (Settings.WidgetLeft is { } left && !double.IsFinite(left)) Settings.WidgetLeft = null;
+        if (Settings.WidgetTop is { } top && !double.IsFinite(top)) Settings.WidgetTop = null;
+    }
+}

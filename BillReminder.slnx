@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/BillReminder.App/BillReminder.App.csproj" />
+    <Project Path="src/BillReminder.Core/BillReminder.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/BillReminder.Core.Tests/BillReminder.Core.Tests.csproj" />
+  </Folder>
+</Solution>

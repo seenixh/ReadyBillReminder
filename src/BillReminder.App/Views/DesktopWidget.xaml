@@ -1,0 +1,177 @@
+<Window x:Class="BillReminder.App.Views.DesktopWidget"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Ready Bill Reminder widget" SizeToContent="WidthAndHeight"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent" ResizeMode="NoResize"
+        ShowInTaskbar="False" ShowActivated="False"
+        FontFamily="Segoe UI" FontSize="14" Foreground="{DynamicResource TextPrimary}" UseLayoutRounding="True">
+
+    <!-- Everything is drawn at "Medium" size and scaled for Small / Large / Extra large. -->
+    <Grid x:Name="Root" Width="340">
+        <Grid.LayoutTransform>
+            <ScaleTransform x:Name="Scale" ScaleX="1" ScaleY="1" />
+        </Grid.LayoutTransform>
+
+        <Border x:Name="Frame" Margin="10" CornerRadius="12" Background="{DynamicResource CardBg}"
+                BorderBrush="{DynamicResource CardBorder}" BorderThickness="1.5" Padding="14,8,8,12"
+                MouseLeftButtonDown="Frame_MouseLeftButtonDown" MouseRightButtonUp="Frame_MouseRightButtonUp">
+            <Border.Effect>
+                <DropShadowEffect BlurRadius="14" ShadowDepth="2" Opacity="0.28" />
+            </Border.Effect>
+            <StackPanel>
+                <!-- Header: drag anywhere to move, double-click to open the app. -->
+                <DockPanel Margin="0,0,0,6" Background="Transparent" ToolTip="Drag to move · double-click to open Ready Bill Reminder">
+                    <Button x:Name="MenuButton" DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE712;"
+                            Padding="7,3" MinHeight="0" MinWidth="0" FontSize="14" Click="MenuButton_Click"
+                            ToolTip="Open, add a bill, size, keep on top, hide" AutomationProperties.Name="Widget menu" />
+                    <Button x:Name="CalendarButton" DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE787;"
+                            Padding="7,3" MinHeight="0" MinWidth="0" FontSize="14" Click="CalendarButton_Click"
+                            ToolTip="Show or hide the calendar" AutomationProperties.Name="Show calendar" />
+                    <Image Source="/Assets/app.ico" Width="18" Height="18" Margin="0,0,8,0" VerticalAlignment="Center" />
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="Bills due" FontSize="15" FontWeight="SemiBold" />
+                        <TextBlock x:Name="SummaryText" FontSize="12.5" Foreground="{DynamicResource TextSecondary}" />
+                    </StackPanel>
+                </DockPanel>
+
+                <StackPanel x:Name="NothingDuePanel" Orientation="Horizontal" Margin="0,6,6,4">
+                    <TextBlock Text="&#xE73E;" FontFamily="{StaticResource IconFont}" FontSize="14" Foreground="{DynamicResource PaidFg}"
+                               VerticalAlignment="Center" Margin="0,0,8,0" />
+                    <TextBlock Text="Nothing due at the moment" FontSize="14.5" Foreground="{DynamicResource TextSecondary}" />
+                </StackPanel>
+
+                <ScrollViewer MaxHeight="330" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <ItemsControl ItemsSource="{Binding Items}" Margin="0,0,6,0" Focusable="False"
+                                  AutomationProperties.Name="Bills due">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Background="{Binding StatusBackground}" CornerRadius="8" Padding="10,6,6,6" Margin="0,0,0,5"
+                                        ToolTip="{Binding ToolTip}">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Name}" FontSize="14.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock FontSize="12.5" TextTrimming="CharacterEllipsis">
+                                                <Run Text="{Binding DueText, Mode=OneWay}" Foreground="{Binding StatusForeground}" FontWeight="SemiBold" />
+                                                <Run Text="{Binding CompactDateSuffix, Mode=OneWay}" Foreground="{DynamicResource TextSecondary}" />
+                                            </TextBlock>
+                                        </StackPanel>
+                                        <TextBlock Grid.Column="1" Text="{Binding AmountText}" FontSize="14" FontWeight="SemiBold"
+                                                   VerticalAlignment="Center" Margin="6,0,6,0" />
+                                        <Button Grid.Column="2" Style="{StaticResource DueButton}" FontSize="13"
+                                                Padding="8,1,8,5" MinHeight="0" VerticalAlignment="Center" Click="Paid_Click"
+                                                Foreground="{Binding StatusForeground}"
+                                                AutomationProperties.Name="{Binding Name, StringFormat='Mark {0} paid'}" />
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+
+                <TextBlock x:Name="NextText" FontSize="12.5" Foreground="{DynamicResource TextSecondary}" TextTrimming="CharacterEllipsis"
+                           Margin="0,4,6,0" />
+
+                <!-- Mini calendar: blue dot = unpaid bill that day, black dot = paid. Hover a day to see its bills. -->
+                <StackPanel x:Name="CalendarPanel" Visibility="Collapsed" Margin="0,10,6,0">
+                    <Border BorderBrush="{DynamicResource CardBorder}" BorderThickness="0,1,0,0" Margin="0,0,0,6" />
+                    <DockPanel Margin="0,0,0,4">
+                        <Button DockPanel.Dock="Left" Style="{StaticResource IconButton}" Content="&#xE76B;" FontSize="12"
+                                Padding="6,3" MinHeight="0" MinWidth="0" Click="PrevMonth_Click"
+                                ToolTip="Previous month" AutomationProperties.Name="Previous month" />
+                        <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE76C;" FontSize="12"
+                                Padding="6,3" MinHeight="0" MinWidth="0" Click="NextMonth_Click"
+                                ToolTip="Next month" AutomationProperties.Name="Next month" />
+                        <TextBlock x:Name="MonthText" FontSize="14" FontWeight="SemiBold" HorizontalAlignment="Center"
+                                   VerticalAlignment="Center" Cursor="Hand" MouseLeftButtonUp="MonthText_Click"
+                                   ToolTip="Back to this month" />
+                    </DockPanel>
+
+                    <ItemsControl ItemsSource="{Binding WeekdayLetters}" Focusable="False" Margin="0,0,0,2">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <UniformGrid Columns="7" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding}" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}"
+                                           HorizontalAlignment="Center" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <ItemsControl ItemsSource="{Binding Days}" Focusable="False" AutomationProperties.Name="Calendar">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <UniformGrid Columns="7" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Height="34" Background="Transparent" CornerRadius="6"
+                                        MouseEnter="Day_MouseEnter" MouseLeave="Day_MouseLeave"
+                                        AutomationProperties.Name="{Binding AutomationName}">
+                                    <StackPanel VerticalAlignment="Center">
+                                        <Border Width="22" Height="22" CornerRadius="11" Background="{Binding BadgeBackground}"
+                                                HorizontalAlignment="Center">
+                                            <TextBlock Text="{Binding DayText}" FontSize="12" FontWeight="{Binding DayWeight}"
+                                                       Foreground="{Binding DayForeground}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        </Border>
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Height="6" Margin="0,1,0,0"
+                                                    Opacity="{Binding DotOpacity}">
+                                            <Ellipse Width="5" Height="5" Fill="{DynamicResource UnpaidDot}" Margin="1,0"
+                                                     Visibility="{Binding HasUnpaid, Converter={StaticResource BoolToVis}}" />
+                                            <Ellipse Width="5" Height="5" Fill="{DynamicResource PaidDot}" Margin="1,0"
+                                                     Visibility="{Binding HasPaid, Converter={StaticResource BoolToVis}}" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,6,0,0">
+                        <Ellipse Width="7" Height="7" Fill="{DynamicResource UnpaidDot}" VerticalAlignment="Center" Margin="0,0,5,0" />
+                        <TextBlock Text="Unpaid" FontSize="12" Foreground="{DynamicResource TextSecondary}" Margin="0,0,14,0" />
+                        <Ellipse Width="7" Height="7" Fill="{DynamicResource PaidDot}" VerticalAlignment="Center" Margin="0,0,5,0" />
+                        <TextBlock Text="Paid" FontSize="12" Foreground="{DynamicResource TextSecondary}" Margin="0,0,14,0" />
+                        <TextBlock Text="· hover a date" FontSize="12" Foreground="{DynamicResource TextMuted}" />
+                    </StackPanel>
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
+        <!-- Shown while the mouse is over a calendar day that has bills. -->
+        <Popup x:Name="DayPopup" Placement="Bottom" StaysOpen="True" AllowsTransparency="True" IsHitTestVisible="False"
+               VerticalOffset="2" PopupAnimation="None">
+            <Border Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource CardBorder}" BorderThickness="1"
+                    CornerRadius="8" Padding="10,7" Margin="0,0,8,8" MaxWidth="300">
+                <Border.Effect>
+                    <DropShadowEffect BlurRadius="10" ShadowDepth="2" Opacity="0.25" />
+                </Border.Effect>
+                <StackPanel>
+                    <TextBlock x:Name="DayPopupTitle" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}"
+                               Margin="0,0,0,4" />
+                    <ItemsControl x:Name="DayPopupLines">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <DockPanel Margin="0,2">
+                                    <Ellipse DockPanel.Dock="Left" Width="7" Height="7" Fill="{Binding Dot}" Margin="0,0,7,0" VerticalAlignment="Center" />
+                                    <TextBlock FontSize="13" Foreground="{DynamicResource TextPrimary}" TextWrapping="Wrap">
+                                        <Run Text="{Binding Name, Mode=OneWay}" FontWeight="SemiBold" />
+                                        <Run Text="{Binding Detail, Mode=OneWay}" Foreground="{DynamicResource TextSecondary}" />
+                                    </TextBlock>
+                                </DockPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+        </Popup>
+    </Grid>
+</Window>
