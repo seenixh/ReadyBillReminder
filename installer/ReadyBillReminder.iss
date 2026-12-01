@@ -10,7 +10,7 @@
 #endif
 #define AppName "Ready Bill Reminder"
 #define AppExe "ReadyBillReminder.exe"
-#define RepoUrl "https://github.com/seenixh/ready-bill-reminder"
+#define RepoUrl "https://github.com/seenixh/ReadyBillReminder"
 
 [Setup]
 AppId={{8C4E5B1A-6F0D-4E2B-9C3A-5D7E1F2A9B41}

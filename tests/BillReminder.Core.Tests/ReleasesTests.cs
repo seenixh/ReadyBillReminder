@@ -9,7 +9,7 @@ public class ReleasesTests
           "tag_name": "v1.2.0",
           "name": "Ready Bill Reminder 1.2.0",
           "body": "What's new: things.",
-          "html_url": "https://github.com/seenixh/ready-bill-reminder/releases/tag/v1.2.0",
+          "html_url": "https://github.com/seenixh/ReadyBillReminder/releases/tag/v1.2.0",
           "draft": false,
           "prerelease": false,
           "assets": [

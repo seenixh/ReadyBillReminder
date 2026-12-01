@@ -2,7 +2,7 @@
 
 A compact Windows bill reminder that lives in the system tray. It glows when a bill needs attention, so a reminder is hard to miss.
 
-**GitHub:** https://github.com/seenixh/ready-bill-reminder · **Download:** [latest release](https://github.com/seenixh/ready-bill-reminder/releases/latest)
+**GitHub:** https://github.com/seenixh/ReadyBillReminder · **Download:** [latest release](https://github.com/seenixh/ReadyBillReminder/releases/latest)
 
 - **Left pane:** **Due now** (bills whose reminder has started, plus anything due today or overdue) with a **Pay** button. Below it, **Upcoming**: each bill shows "Due in N days · date", plus "Paid $X on date" if it was paid in the last month. It sorts by date due, date paid, or name, and the button next to the sort flips the order. Drag the divider to resize the left side; double-click it to reset.
 - **Right pane:** a month calendar with every bill on its due date: paid (✓ green), due or overdue (amber/red), and future repeats (grey).
@@ -11,7 +11,7 @@ A compact Windows bill reminder that lives in the system tray. It glows when a b
 
 ## Install
 
-1. Download **`ReadyBillReminder-Setup-<version>.exe`** from the [latest release](https://github.com/seenixh/ready-bill-reminder/releases/latest) and run it. It installs just for you (no administrator prompt) into `%LOCALAPPDATA%\Programs\Ready Bill Reminder` and adds a Start menu entry.
+1. Download **`ReadyBillReminder-Setup-<version>.exe`** from the [latest release](https://github.com/seenixh/ReadyBillReminder/releases/latest) and run it. It installs just for you (no administrator prompt) into `%LOCALAPPDATA%\Programs\Ready Bill Reminder` and adds a Start menu entry.
 2. From then on it starts quietly in the tray each time you sign in to Windows (you can turn this off in Settings).
 3. **Recommended:** Windows 11 hides new tray icons. Open **Settings › Personalization › Taskbar › Other system tray icons** and turn **Ready Bill Reminder** on so the glow is always visible. The app has a button for this.
 

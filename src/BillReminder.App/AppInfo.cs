@@ -8,7 +8,7 @@ internal static class AppInfo
 {
     public const string Name = "Ready Bill Reminder";
     public const string RepoOwner = "seenixh";
-    public const string RepoName = "ready-bill-reminder";
+    public const string RepoName = "ReadyBillReminder";
 
     public static string RepoUrl => $"https://github.com/{RepoOwner}/{RepoName}";
     public static string ReleasesUrl => RepoUrl + "/releases";
