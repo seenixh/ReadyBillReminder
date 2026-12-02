@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Renders frames of the paid animations to PNG contact sheets, using the same animation code the app plays
+    (the Celebrations files are shared, not copied). Handy for checking how they look without marking bills paid.
+    Usage: run this project with the output folder, and optionally a width and height, as its arguments.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\..\src\BillReminder.App\Celebrations\Celebration.cs" Link="Celebration.cs" />
+    <Compile Include="..\..\src\BillReminder.App\Celebrations\Animations.cs" Link="Animations.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\BillReminder.Core\BillReminder.Core.csproj" />
+  </ItemGroup>
+
+</Project>

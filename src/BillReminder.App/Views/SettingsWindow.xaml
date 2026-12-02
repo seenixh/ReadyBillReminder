@@ -33,8 +33,23 @@
                 <ComboBoxItem Content="Extra large" />
             </ComboBox>
         </StackPanel>
+        <StackPanel Orientation="Horizontal" Margin="28,6,0,4">
+            <TextBlock Text="Upcoming bills to show" VerticalAlignment="Center" Margin="0,0,10,0" />
+            <c:NumberBox x:Name="WidgetUpcomingBox" Minimum="0" Maximum="10" AutomationName="Upcoming bills to show on the widget" />
+        </StackPanel>
         <TextBlock Style="{StaticResource Hint}" Margin="28,0,0,14"
-                   Text="Otherwise it sits on the desktop behind your apps (Win+D shows it). Drag it to move it; double-click it to open Ready Bill Reminder." />
+                   Text="The widget lists this many of the next bills coming up under the ones that are due (0 hides them). Unless it's kept on top, it sits on the desktop behind your apps (Win+D shows it). Drag it to move it; double-click it to open Ready Bill Reminder." />
+
+        <TextBlock Text="When I mark a bill paid" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource Accent}" Margin="0,0,0,8" />
+        <CheckBox x:Name="AnimationBox" Content="Play an animation" Margin="0,0,0,4" />
+        <StackPanel Orientation="Horizontal" Margin="28,6,0,4">
+            <TextBlock Text="Animation" VerticalAlignment="Center" Margin="0,0,10,0" />
+            <ComboBox x:Name="AnimationKindBox" FontSize="15" VerticalAlignment="Center" Width="300" AutomationProperties.Name="Paid animation" />
+            <Button Content="Preview" Style="{StaticResource BaseButton}" Click="PreviewAnimation_Click" Margin="10,0,0,0"
+                    ToolTip="Play the selected animation now" AutomationProperties.Name="Preview animation" />
+        </StackPanel>
+        <TextBlock Style="{StaticResource Hint}" Margin="28,0,0,14"
+                   Text="Try any of them with Preview before you turn it on. It plays for a few seconds over your screen, and clicks go straight through it." />
 
         <TextBlock Text="Reminders" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource Accent}" Margin="0,0,0,8" />
         <Grid Margin="0,0,0,6">
@@ -85,6 +100,47 @@
         </StackPanel>
         <TextBox x:Name="DataPathBox" IsReadOnly="True" FontSize="13" TextWrapping="Wrap" Margin="0,10,0,0" BorderThickness="0" Background="Transparent"
                  Foreground="{DynamicResource TextSecondary}" AutomationProperties.Name="Data file location" />
+
+        <TextBlock Text="Backup &amp; export" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource Accent}" Margin="0,18,0,8" />
+        <CheckBox x:Name="BackupBox" Content="Back up my data automatically every day" Margin="0,0,0,4" />
+        <Grid x:Name="BackupOptions" Margin="28,6,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="70" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <TextBlock Text="Folder" VerticalAlignment="Center" Margin="0,0,0,8" />
+            <DockPanel Grid.Column="1" Margin="0,0,0,8">
+                <Button DockPanel.Dock="Right" Content="Choose…" Style="{StaticResource BaseButton}" Click="ChooseBackupFolder_Click"
+                        Margin="8,0,0,0" AutomationProperties.Name="Choose backup folder" />
+                <TextBox x:Name="BackupFolderBox" IsReadOnly="True" FontSize="13" TextWrapping="Wrap" VerticalContentAlignment="Center"
+                         AutomationProperties.Name="Backup folder" />
+            </DockPanel>
+            <TextBlock Grid.Row="1" Text="Time" VerticalAlignment="Center" Margin="0,0,0,8" />
+            <ComboBox Grid.Row="1" Grid.Column="1" x:Name="BackupTimeBox" FontSize="15" Width="130" HorizontalAlignment="Left"
+                      IsEditable="True" Margin="0,0,0,8" AutomationProperties.Name="Backup time" />
+            <TextBlock Grid.Row="2" Text="Keep" VerticalAlignment="Center" />
+            <StackPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal">
+                <c:NumberBox x:Name="BackupKeepBox" Minimum="1" Maximum="365" AutomationName="Backups to keep" />
+                <TextBlock Text="newest backups (older ones are deleted)" VerticalAlignment="Center" Margin="10,0,0,0" />
+            </StackPanel>
+        </Grid>
+        <TextBlock x:Name="BackupStatusText" Style="{StaticResource Hint}" Margin="28,8,0,0" />
+        <TextBlock Style="{StaticResource Hint}" Margin="28,2,0,8"
+                   Text="If the PC is off or asleep at that time, the backup is made as soon as it's back. Pick a folder on another drive, or a synced folder like OneDrive, so your backups are safe even if this PC isn't." />
+
+        <WrapPanel Margin="0,6,0,0">
+            <Button x:Name="BackupNowButton" Content="Back up now" Style="{StaticResource BaseButton}" Click="BackupNow_Click" Margin="0,0,10,6" />
+            <Button Content="Export data…" Style="{StaticResource BaseButton}" Click="Export_Click" Margin="0,0,10,6" />
+            <Button Content="Restore from file…" Style="{StaticResource BaseButton}" Click="Restore_Click" Margin="0,0,0,6" />
+        </WrapPanel>
+        <TextBlock x:Name="TransferStatusText" Style="{StaticResource Hint}" Margin="0,2,0,0" Visibility="Collapsed" />
+        <TextBlock Style="{StaticResource Hint}" Margin="0,2,0,8"
+                   Text="Export saves everything (bills, payment history and settings) to one file. Restore loads an export or a backup in place of what's in the app now; your current data is saved as a copy first." />
 
         <TextBlock Text="About &amp; updates" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource Accent}" Margin="0,18,0,8" />
         <TextBlock x:Name="VersionText" FontSize="15" FontWeight="SemiBold" />

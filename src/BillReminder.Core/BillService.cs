@@ -283,6 +283,39 @@ public sealed class BillService
         Commit();
     }
 
+    /// <summary>
+    /// Replaces all bills, payment history and preferences with restored ones (from an export or a backup).
+    /// Things that belong to this PC are kept: window and widget positions, the backup schedule, and update and
+    /// tip bookkeeping.
+    /// </summary>
+    public void ReplaceData(AppData restored)
+    {
+        restored.Normalize();
+        var mine = Settings;
+        var s = restored.Settings;
+
+        s.Window = mine.Window;
+        s.LeftPaneWidth = mine.LeftPaneWidth;
+        s.WidgetLeft = mine.WidgetLeft;
+        s.WidgetTop = mine.WidgetTop;
+        s.LastUpdateCheck = mine.LastUpdateCheck;
+        s.TrayTipDismissed = mine.TrayTipDismissed;
+        s.TrayRunningTipShown = mine.TrayRunningTipShown;
+        s.ScheduledBackupEnabled = mine.ScheduledBackupEnabled;
+        s.BackupFolder = mine.BackupFolder;
+        s.BackupTime = mine.BackupTime;
+        s.BackupsToKeep = mine.BackupsToKeep;
+        s.LastBackupAt = mine.LastBackupAt;
+        s.LastBackupError = mine.LastBackupError;
+        s.LastBackupAttemptAt = mine.LastBackupAttemptAt;
+
+        Data.Version = AppData.CurrentVersion;
+        Data.Bills = restored.Bills;
+        Data.Settings = s;
+        Data.Normalize();
+        Commit();
+    }
+
     /// <summary>Saves without raising <see cref="Changed"/> (for things like window position).</summary>
     public bool Save()
     {

@@ -7,7 +7,9 @@ A compact Windows bill reminder that lives in the system tray. It glows when a b
 - **Left pane:** **Due now** (bills whose reminder has started, plus anything due today or overdue) with a **Pay** button. Below it, **Upcoming**: each bill shows "Due in N days · date", plus "Paid $X on date" if it was paid in the last month. It sorts by date due, date paid, or name, and the button next to the sort flips the order. Drag the divider to resize the left side; double-click it to reset.
 - **Right pane:** a month calendar with every bill on its due date: paid (✓ green), due or overdue (amber/red), and future repeats (grey).
 - **Tray:** minimize or close the window and it keeps running in the tray. The icon pulses **amber** when bills are due and **red** when one is overdue. Right-click it and choose **Dismiss glow**.
-- **Desktop widget:** a small **Bills due** card on the desktop, with a mini calendar.
+- **Desktop widget:** a small **Bills due** card on the desktop, with the next bills coming up and a mini calendar.
+- **A little celebration:** optionally, confetti, fireworks or another short animation plays each time you mark a bill paid.
+- **Backups and export:** daily automatic backups to a folder you choose, plus export and restore of everything in one file.
 
 ## Install
 
@@ -40,7 +42,10 @@ The update check is a plain, anonymous request to the public GitHub API; nothing
 | Stop paying a bill | Right-click (or ⋯) › **Hide**, or **Hide** in the Edit window. Hidden bills keep their history but never remind you and leave Due now and the calendar. Tick **Show hidden bills** under Upcoming to see them, then right-click › **Unhide**. |
 | Fix a mistake | Right-click › **Edit** or **Delete** |
 | Stop the glow | Right-click the tray icon › **Dismiss glow**. It comes back with that bill's next reminder. |
-| Desktop widget | Shows the bills due with **Pay** buttons; its outline turns amber/red when bills are due/overdue. Drag to move, double-click to open the app, ⋯ for options. The calendar button opens a mini month calendar (blue dot = unpaid bill that day, black dot = paid; hover a date to list its bills). Sizes: Small, Medium (default), Large, Extra large. It sits behind your apps (Win+D shows it) unless you choose **Keep on top**. Turn it on/off from the tray menu or **Settings**. |
+| Desktop widget | Shows the bills due with **Pay** buttons, then **Next:** the bills coming up after them (one by default; **Settings › Upcoming bills to show** picks 0 to 10, and pointing at one shows its amount). Its outline turns amber/red when bills are due/overdue. Drag to move, double-click to open the app, ⋯ for options. The calendar button opens a mini month calendar (blue dot = unpaid bill that day, black dot = paid; point at a date to list its bills). Sizes: Small, Medium (default), Large, Extra large. It sits behind your apps (Win+D shows it) unless you choose **Keep on top**. Turn it on/off from the tray menu or **Settings**. |
+| Celebrate a payment | **Settings › When I mark a bill paid › Play an animation**, then pick one: Confetti, Fireworks, Coin shower, "Paid" stamp, Balloons, Check mark, or Surprise me (a different one each time). **Preview** plays it right away. It runs for a few seconds over your screen and never gets in the way of clicks. |
+| Back up automatically | **Settings › Backup & export**: tick **Back up my data automatically every day**, **Choose…** a folder (another drive or a synced folder such as OneDrive is safest), set the time, and how many backups to keep (30 by default; older ones are deleted). The first backup is made as soon as you save. If the PC is off or asleep at backup time, it backs up when it's back. If a backup fails (say, an unplugged drive), the tray says so and it tries again every hour. **Back up now** makes one on the spot. |
+| Export, or move to another PC | **Export data…** saves your bills, payment history and settings to one file. **Restore from file…** loads an export, a backup or a `bills.json` in place of what's in the app. It asks first and saves your current data as a copy in the data folder. Window positions and the backup settings of the PC you restore on are kept. |
 | Change the look | **Settings › Theme**: Light, Light grey, Medium grey, Dark grey, Dark, or Black & gold. The change shows as soon as you pick one; **Cancel** puts the old theme back. |
 
 ## Why the reminders can be trusted
@@ -59,7 +64,10 @@ Everything is in `%APPDATA%\BillReminder\` (Settings › *Open data folder*):
 
 - `bills.json`: your bills, payments, and settings (plain JSON)
 - `bills.json.bak`, `backups\`: automatic backups
+- `bills.before-restore-<date>.json`: what was in the app before each **Restore from file**
 - `log.txt`: a short diagnostic log
+
+The daily backups you turn on in Settings go to the folder you choose, named `ReadyBillReminder-backup-<date>-<time>.json`. Backups and exports use the same format as `bills.json`, so any of them can be restored.
 
 ## Building from source
 
@@ -83,14 +91,18 @@ dotnet run --project src\BillReminder.App -- --data-dir .\sample-data   # try it
 
 The icon (black-and-gold calendar with "$") is drawn in code in `src/BillReminder.App/Services/IconFactory.cs`, which also makes the tray icon and its glow. After changing it, regenerate the program icon with `dotnet run --project tools/IconTool -- ico src/BillReminder.App/Assets/app.ico`.
 
+### Paid animations
+
+The animations are drawn in code in `src/BillReminder.App/Celebrations/`. To check one without clicking through the app, `dotnet run --project tools/AnimationPreview -- <output folder>` saves a sheet of snapshots per animation and prints how long a frame takes to draw.
+
 ## Project layout
 
 ```
-src/BillReminder.Core/    Platform-neutral logic: bills, recurrence math, reminder rules, JSON storage, release parsing
-src/BillReminder.App/     Windows app (WPF): windows, dialogs, tray icon and glow, scheduler, startup, updater
+src/BillReminder.Core/    Platform-neutral logic: bills, recurrence math, reminder rules, JSON storage, backups and export, release parsing
+src/BillReminder.App/     Windows app (WPF): windows, dialogs, tray icon and glow, scheduler, startup, updater, paid animations
 tests/                    xUnit tests for the core
 installer/                Inno Setup script
-tools/                    publish.ps1 (release build), IconTool (draws app.ico and icon previews)
+tools/                    publish.ps1 (release build), IconTool (draws app.ico and icon previews), AnimationPreview (animation snapshots)
 design/                   icon option sheets
 ```
 

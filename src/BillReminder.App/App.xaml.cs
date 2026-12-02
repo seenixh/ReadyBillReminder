@@ -117,6 +117,7 @@ public partial class App : Application
 
         _scheduler = new ReminderScheduler(Service, Dispatcher);
         _scheduler.Checked += OnRemindersChecked;
+        _scheduler.Checked += _ => RunScheduledBackupIfDue();
 
         bool startInTray = e.Args.Any(a => a.Equals("--tray", StringComparison.OrdinalIgnoreCase));
         if (!startInTray) ShowMainWindow();
@@ -184,6 +185,95 @@ public partial class App : Application
                                           $"\n\nYou can also download it from {AppInfo.ReleasesUrl}");
             return false;
         }
+    }
+
+    // ----- Backups and restore -----
+
+    private bool _backupRunning;
+    private bool _backupFailureAnnounced;
+
+    /// <summary>
+    /// Makes the daily backup when it's due. Runs after every reminder check (every 15 seconds, and right after the
+    /// PC wakes up), so a backup missed while the PC was off or asleep is made as soon as it's back.
+    /// </summary>
+    private void RunScheduledBackupIfDue()
+    {
+        if (_backupRunning || _exiting) return;
+        var settings = Service.Settings;
+        if (!BackupSchedule.IsDue(settings, Service.Now)) return;
+        _ = RunBackupAsync(settings.BackupFolder!, settings.BackupsToKeep, scheduled: true);
+    }
+
+    /// <summary>
+    /// Saves a backup of everything into the folder. The file is written on a background thread, because a network
+    /// or USB folder can be slow or hang. Returns the new file, or the reason it failed.
+    /// </summary>
+    internal async Task<(string? Path, string? Error)> RunBackupAsync(string folder, int keep, bool scheduled)
+    {
+        if (_backupRunning) return (null, "A backup is already being made.");
+        _backupRunning = true;
+        var bytes = DataFiles.Serialize(Service.Data);
+        var now = Service.Now;
+        var settings = Service.Settings;
+        try
+        {
+            var path = await Task.Run(() => DataFiles.WriteBackup(bytes, folder, now, keep));
+            settings.LastBackupAt = now;
+            settings.LastBackupAttemptAt = now;
+            settings.LastBackupError = null;
+            Service.Save();
+            Log.Info($"Backup saved: {path}");
+            if (_backupFailureAnnounced) ShowTrayTip("Backups are working again", $"Your data was backed up to {folder}.");
+            _backupFailureAnnounced = false;
+            return (path, null);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException
+                                       or NotSupportedException or System.Security.SecurityException)
+        {
+            settings.LastBackupAttemptAt = now;
+            settings.LastBackupError = ex.Message;
+            Service.Save();
+            Log.Error($"Backup to {folder} failed", ex);
+            if (scheduled && !_backupFailureAnnounced)
+            {
+                _backupFailureAnnounced = true;
+                _tray?.ShowBalloon("Automatic backup failed",
+                    $"Your data couldn't be saved to {folder}. It will try again in an hour. Details are in Settings.", warning: true);
+            }
+            return (null, ex.Message);
+        }
+        finally
+        {
+            _backupRunning = false;
+        }
+    }
+
+    /// <summary>
+    /// Replaces everything with data restored from an export or backup, after saving what's there now as a copy in the
+    /// data folder. Returns why it couldn't, or null when it's done.
+    /// </summary>
+    internal string? RestoreData(AppData restored, string sourcePath)
+    {
+        var copy = Path.Combine(DataDirectory, $"bills.before-restore-{DateTime.Now:yyyyMMdd-HHmmss}.json");
+        try
+        {
+            DataFiles.Write(Service.Data, copy);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            Log.Error("Saving a copy before restoring failed", ex);
+            return "Nothing was changed: a copy of your current data couldn't be saved first.\n\n" + ex.Message;
+        }
+
+        Service.ReplaceData(restored);
+        Log.Info($"Restored {Service.Bills.Count} bill(s) from {sourcePath}. The previous data was saved as {copy}");
+
+        ThemeManager.Apply(Service.Settings.Theme);
+        ApplyStartupRegistration();
+        _mainWindow?.ApplyViewSettings();
+        SyncWidget();
+        CheckRemindersNow();
+        return null;
     }
 
     private Window? VisibleMainWindow => _mainWindow is { IsVisible: true } ? _mainWindow : null;

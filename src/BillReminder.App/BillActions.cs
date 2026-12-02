@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using BillReminder.App.Celebrations;
 using BillReminder.App.Services;
 using BillReminder.App.Views;
 using BillReminder.Core;
@@ -33,7 +34,19 @@ internal static class BillActions
     public static void MarkPaid(Window? owner, Bill bill)
     {
         if (!Exists(owner, bill) || bill.IsCompleted) return;
-        if (ShowDialog(() => new MarkPaidWindow(Service, bill), owner) != true || bill.LastPayment is not { } payment) return;
+
+        // Remember where the dialog was, so the animation plays right where the bill was paid.
+        Int32Rect? where = null;
+        bool? result = ShowDialog(() =>
+        {
+            var dialog = new MarkPaidWindow(Service, bill);
+            dialog.Closing += (_, _) => where = CelebrationPlayer.ScreenBoundsOf(dialog);
+            return dialog;
+        }, owner);
+        if (result != true || bill.LastPayment is not { } payment) return;
+
+        if (Service.Settings.PlayPaidAnimation)
+            CelebrationPlayer.Play(Service.Settings.PaidAnimation, where, $"{bill.Name} · {payment.PaidOn:MMM d, yyyy}");
 
         var next = bill.IsCompleted ? "" : $" Next due {BillText.LongDate(bill.DueDate)}.";
         UndoableActionDone?.Invoke($"“{bill.Name}” marked paid.{next}", () =>

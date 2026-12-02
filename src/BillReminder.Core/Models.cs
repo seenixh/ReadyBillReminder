@@ -118,6 +118,19 @@ public enum AppTheme
     BlackGold,
 }
 
+/// <summary>The little celebration that plays when a bill is marked paid.</summary>
+public enum PaidAnimation
+{
+    Confetti,
+    Fireworks,
+    CoinShower,
+    PaidStamp,
+    Balloons,
+    CheckMark,
+    /// <summary>A different one each time.</summary>
+    Surprise,
+}
+
 public sealed class WindowBounds
 {
     public double Left { get; set; }
@@ -158,6 +171,33 @@ public sealed class AppSettings
 
     /// <summary>Show the small month calendar under the widget's bill list.</summary>
     public bool WidgetShowCalendar { get; set; }
+
+    public const int MaxWidgetUpcoming = 10;
+
+    /// <summary>How many of the next bills coming up the widget lists under the bills that are due (0 hides them).</summary>
+    public int WidgetUpcomingCount { get; set; } = 1;
+
+    /// <summary>Play a short animation every time a bill is marked paid.</summary>
+    public bool PlayPaidAnimation { get; set; }
+    public PaidAnimation PaidAnimation { get; set; } = PaidAnimation.Confetti;
+
+    /// <summary>Save a copy of all data to <see cref="BackupFolder"/> every day at <see cref="BackupTime"/>.</summary>
+    public bool ScheduledBackupEnabled { get; set; }
+    public string? BackupFolder { get; set; }
+    public TimeOnly BackupTime { get; set; } = new(20, 0);
+
+    public const int DefaultBackupsToKeep = 30;
+    public const int MaxBackupsToKeep = 365;
+
+    /// <summary>Only the newest this many of the app's own backup files are kept in the folder.</summary>
+    public int BackupsToKeep { get; set; } = DefaultBackupsToKeep;
+
+    /// <summary>When the last backup was saved successfully.</summary>
+    public DateTime? LastBackupAt { get; set; }
+
+    /// <summary>Why the most recent backup attempt failed, or null if it worked.</summary>
+    public string? LastBackupError { get; set; }
+    public DateTime? LastBackupAttemptAt { get; set; }
 
     /// <summary>Look for a newer release on GitHub about once a day.</summary>
     public bool AutoCheckForUpdates { get; set; } = true;
@@ -207,6 +247,11 @@ public sealed class AppData
         if (!Enum.IsDefined(Settings.UpcomingSort)) Settings.UpcomingSort = UpcomingSort.DueDate;
         if (!Enum.IsDefined(Settings.Theme)) Settings.Theme = AppTheme.Light;
         if (!Enum.IsDefined(Settings.WidgetSize)) Settings.WidgetSize = WidgetSize.Medium;
+        if (!Enum.IsDefined(Settings.PaidAnimation)) Settings.PaidAnimation = PaidAnimation.Confetti;
+        Settings.WidgetUpcomingCount = Math.Clamp(Settings.WidgetUpcomingCount, 0, AppSettings.MaxWidgetUpcoming);
+        Settings.BackupsToKeep = Math.Clamp(Settings.BackupsToKeep, 1, AppSettings.MaxBackupsToKeep);
+        if (string.IsNullOrWhiteSpace(Settings.BackupFolder)) Settings.BackupFolder = null;
+        else Settings.BackupFolder = Settings.BackupFolder.Trim();
         if (double.IsNaN(Settings.LeftPaneWidth) || Settings.LeftPaneWidth is < 200 or > 1500)
             Settings.LeftPaneWidth = AppSettings.DefaultLeftPaneWidth;
         if (Settings.WidgetLeft is { } left && !double.IsFinite(left)) Settings.WidgetLeft = null;

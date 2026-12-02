@@ -116,7 +116,7 @@ public sealed class StorageTests : IDisposable
     }
 
     [Fact]
-    public void A_bills_file_locked_only_briefly_is_read_after_a_retry()
+    public async Task A_bills_file_locked_only_briefly_is_read_after_a_retry()
     {
         new JsonDataStore(_dir).Save(Sample());
         var store = new JsonDataStore(_dir, accessAttempts: 20, retryDelay: TimeSpan.FromMilliseconds(50));
@@ -129,7 +129,7 @@ public sealed class StorageTests : IDisposable
         });
 
         var result = store.Load();
-        release.Wait();
+        await release;
         Assert.Null(result.Blocked);
         Assert.Equal("Electric", Assert.Single(result.Data.Bills).Name);
     }

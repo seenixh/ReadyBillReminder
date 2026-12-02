@@ -73,8 +73,15 @@
                     </ItemsControl>
                 </ScrollViewer>
 
-                <TextBlock x:Name="NextText" FontSize="12.5" Foreground="{DynamicResource TextSecondary}" TextTrimming="CharacterEllipsis"
-                           Margin="0,4,6,0" />
+                <!-- The next bills coming up; how many is set in Settings (0 hides this). -->
+                <Grid x:Name="NextPanel" Margin="0,4,6,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="Next:" FontSize="12.5" Foreground="{DynamicResource TextSecondary}" Margin="0,0,4,0" />
+                    <StackPanel x:Name="NextList" Grid.Column="1" AutomationProperties.Name="Next bills" />
+                </Grid>
 
                 <!-- Mini calendar: blue dot = unpaid bill that day, black dot = paid. Hover a day to see its bills. -->
                 <StackPanel x:Name="CalendarPanel" Visibility="Collapsed" Margin="0,10,6,0">
@@ -139,8 +146,7 @@
                         <Ellipse Width="7" Height="7" Fill="{DynamicResource UnpaidDot}" VerticalAlignment="Center" Margin="0,0,5,0" />
                         <TextBlock Text="Unpaid" FontSize="12" Foreground="{DynamicResource TextSecondary}" Margin="0,0,14,0" />
                         <Ellipse Width="7" Height="7" Fill="{DynamicResource PaidDot}" VerticalAlignment="Center" Margin="0,0,5,0" />
-                        <TextBlock Text="Paid" FontSize="12" Foreground="{DynamicResource TextSecondary}" Margin="0,0,14,0" />
-                        <TextBlock Text="· hover a date" FontSize="12" Foreground="{DynamicResource TextMuted}" />
+                        <TextBlock Text="Paid" FontSize="12" Foreground="{DynamicResource TextSecondary}" />
                     </StackPanel>
                 </StackPanel>
             </StackPanel>

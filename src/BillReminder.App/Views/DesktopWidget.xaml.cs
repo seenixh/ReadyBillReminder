@@ -98,10 +98,11 @@ public partial class DesktopWidget : Window
             .Where(b => !b.IsCompleted && !b.IsHidden && !BillSchedule.IsDueNow(BillSchedule.StatusOf(b, settings, now)))
             .OrderBy(b => b.DueDate)
             .ThenBy(b => b.Name, StringComparer.CurrentCultureIgnoreCase)
-            .FirstOrDefault();
+            .Take(settings.WidgetUpcomingCount)
+            .ToList();
 
         var signature = string.Join("|", due.Select(b => $"{b.Id:N}:{BillSchedule.StatusOf(b, settings, now)}:{b.Amount}:{b.Name}"))
-                        + $"#{today.DayNumber}#{next?.Id}{next?.DueDate}{next?.Name}#{settings.WidgetOnTop}"
+                        + $"#{today.DayNumber}#{string.Join(",", next.Select(b => $"{b.Id:N}{b.DueDate}{b.Name}"))}#{settings.WidgetOnTop}"
                         + $"#{settings.WidgetShowCalendar}#{_calendarMonth.DayNumber}";
         Topmost = settings.WidgetOnTop;
         if (!force && signature == _signature) return;
@@ -116,9 +117,20 @@ public partial class DesktopWidget : Window
             : (due.Count == 1 ? "1 bill" : $"{due.Count} bills") + (total > 0 ? " · " + BillText.Amount(total) : "");
         NothingDuePanel.Visibility = due.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
 
-        NextText.Text = next is null ? "" :
-            $"Next: {next.Name} · {BillText.ShortDate(next.DueDate, today)} ({BillText.DueText(next.DueDate, today).ToLowerInvariant()})";
-        NextText.Visibility = next is null ? Visibility.Collapsed : Visibility.Visible;
+        NextList.Children.Clear();
+        foreach (var bill in next)
+        {
+            var line = new TextBlock
+            {
+                Text = $"{bill.Name} · {BillText.ShortDate(bill.DueDate, today)} ({BillText.DueText(bill.DueDate, today).ToLowerInvariant()})",
+                FontSize = 12.5,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                ToolTip = bill.Amount is null ? null : BillText.Amount(bill.Amount),
+            };
+            line.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondary");
+            NextList.Children.Add(line);
+        }
+        NextPanel.Visibility = next.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
 
         // The outline glows amber when bills are due and red when one is overdue.
         string border = due.Any(b => b.DueDate < today) ? "OverdueFg" : due.Count > 0 ? "PopupBorder" : "CardBorder";

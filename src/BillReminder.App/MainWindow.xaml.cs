@@ -451,6 +451,17 @@ public partial class MainWindow : Window
         });
     }
 
+    /// <summary>Shows the sort and filter choices from settings again (after data was restored from a file).</summary>
+    internal void ApplyViewSettings()
+    {
+        _loading = true;
+        SortBox.SelectedIndex = (int)_service.Settings.UpcomingSort;
+        ShowPaidBox.IsChecked = _service.Settings.ShowPaidBills;
+        ShowHiddenBox.IsChecked = _service.Settings.ShowHiddenBills;
+        _loading = false;
+        Refresh(force: true);
+    }
+
     private void SortDirection_Click(object sender, RoutedEventArgs e) =>
         _service.UpdateSettings(s => s.UpcomingSortReversed = !s.UpcomingSortReversed);
 
