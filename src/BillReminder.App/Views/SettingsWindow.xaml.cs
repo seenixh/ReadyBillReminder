@@ -47,9 +47,6 @@ public partial class SettingsWindow : Window
         WidgetOnTopBox.IsEnabled = s.ShowDesktopWidget;
         WidgetSizeBox.SelectedIndex = (int)s.WidgetSize;
         WidgetSizeBox.IsEnabled = s.ShowDesktopWidget;
-        WidgetUpcomingBox.Maximum = AppSettings.MaxWidgetUpcoming;
-        WidgetUpcomingBox.Value = s.WidgetUpcomingCount;
-        WidgetUpcomingBox.IsEnabled = s.ShowDesktopWidget;
         DataPathBox.Text = Path.Combine(App.Instance.DataDirectory, JsonDataStore.FileName);
 
         // Paid animation
@@ -137,7 +134,6 @@ public partial class SettingsWindow : Window
             s.Theme = theme;
             s.ShowDesktopWidget = WidgetBox.IsChecked == true;
             s.WidgetOnTop = WidgetOnTopBox.IsChecked == true;
-            s.WidgetUpcomingCount = WidgetUpcomingBox.Value;
             s.PlayPaidAnimation = AnimationBox.IsChecked == true;
             s.PaidAnimation = SelectedAnimation;
             s.PaidAnimationSpeed = SelectedSpeed;
@@ -486,7 +482,6 @@ public partial class SettingsWindow : Window
     {
         if (WidgetOnTopBox is not null) WidgetOnTopBox.IsEnabled = WidgetBox.IsChecked == true;
         if (WidgetSizeBox is not null) WidgetSizeBox.IsEnabled = WidgetBox.IsChecked == true;
-        if (WidgetUpcomingBox is not null) WidgetUpcomingBox.IsEnabled = WidgetBox.IsChecked == true;
     }
 
     private void TestReminder_Click(object sender, RoutedEventArgs e) => App.Instance.ShowTestReminder();

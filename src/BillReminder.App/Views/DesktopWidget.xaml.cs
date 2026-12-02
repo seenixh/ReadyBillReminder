@@ -73,8 +73,20 @@ public partial class DesktopWidget : Window, Celebrations.ICelebrationHost
             _foregroundHook = IntPtr.Zero;
         };
 
+        NextScroller.MaxHeight = NextVisibleRows * NextRowHeight;
         Refresh(force: true);
     }
+
+    /// <summary>One bill per notch of the mouse wheel, so the list moves along a bill at a time.</summary>
+    private void NextScroller_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        NextScroller.ScrollToVerticalOffset(NextScroller.VerticalOffset - Math.Sign(e.Delta) * NextRowHeight);
+        e.Handled = true;
+    }
+
+    // The "Next 30 days" list shows this many bills at a time; the rest are a scroll away.
+    private const int NextVisibleRows = 2;
+    private const double NextRowHeight = 18;
 
     public ObservableCollection<BillRowVm> Items { get; } = [];
     public ObservableCollection<MiniDayVm> Days { get; } = [];
@@ -105,12 +117,7 @@ public partial class DesktopWidget : Window, Celebrations.ICelebrationHost
             : "Keep the widget on top of other windows";
         AutomationProperties.SetName(OnTopButton, settings.WidgetOnTop ? "Keep on top (on)" : "Keep on top (off)");
 
-        var next = _service.Bills
-            .Where(b => !b.IsCompleted && !b.IsHidden && !BillSchedule.IsDueNow(BillSchedule.StatusOf(b, settings, now)))
-            .OrderBy(b => b.DueDate)
-            .ThenBy(b => b.Name, StringComparer.CurrentCultureIgnoreCase)
-            .Take(settings.WidgetUpcomingCount)
-            .ToList();
+        var next = _service.ComingUpBills();
 
         var signature = string.Join("|", due.Select(b => $"{b.Id:N}:{BillSchedule.StatusOf(b, settings, now)}:{b.Amount}:{b.Name}"))
                         + $"#{today.DayNumber}#{string.Join(",", next.Select(b => $"{b.Id:N}{b.DueDate}{b.Name}"))}#{settings.WidgetOnTop}"
@@ -128,6 +135,7 @@ public partial class DesktopWidget : Window, Celebrations.ICelebrationHost
             : (due.Count == 1 ? "1 bill" : $"{due.Count} bills") + (total > 0 ? " · " + BillText.Amount(total) : "");
         NothingDuePanel.Visibility = due.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
 
+        NextHeader.Text = $"Next {BillService.ComingUpDays} days · " + (next.Count == 1 ? "1 bill" : $"{next.Count} bills");
         NextList.Children.Clear();
         foreach (var bill in next)
         {
@@ -135,12 +143,14 @@ public partial class DesktopWidget : Window, Celebrations.ICelebrationHost
             {
                 Text = $"{bill.Name} · {BillText.ShortDate(bill.DueDate, today)} ({BillText.DueText(bill.DueDate, today).ToLowerInvariant()})",
                 FontSize = 12.5,
+                Height = NextRowHeight,
                 TextTrimming = TextTrimming.CharacterEllipsis,
                 ToolTip = bill.Amount is null ? null : BillText.Amount(bill.Amount),
             };
             line.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondary");
             NextList.Children.Add(line);
         }
+        NextScroller.ScrollToTop();
         NextPanel.Visibility = next.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
 
         // The outline glows amber when bills are due and red when one is overdue.
@@ -373,20 +383,6 @@ public partial class DesktopWidget : Window, Celebrations.ICelebrationHost
             choice.Click += (_, _) => _service.UpdateSettings(s => s.WidgetSize = value);
             size.Items.Add(choice);
         }
-        // How many of the bills coming up after the due ones are listed under "Next:".
-        var next = new MenuItem { Header = "Next bills to show" };
-        for (int count = 0; count <= AppSettings.MaxWidgetUpcoming; count++)
-        {
-            int value = count;
-            var choice = new MenuItem
-            {
-                Header = value == 0 ? "None" : value.ToString(),
-                IsCheckable = true,
-                IsChecked = _service.Settings.WidgetUpcomingCount == value,
-            };
-            choice.Click += (_, _) => _service.UpdateSettings(s => s.WidgetUpcomingCount = value);
-            next.Items.Add(choice);
-        }
         var calendar = new MenuItem { Header = "Show calendar", IsCheckable = true, IsChecked = _service.Settings.WidgetShowCalendar };
         calendar.Click += (_, _) => CalendarButton_Click(calendar, new RoutedEventArgs());
         var onTop = new MenuItem { Header = "Keep on top of other windows", IsCheckable = true, IsChecked = _service.Settings.WidgetOnTop };
@@ -402,7 +398,6 @@ public partial class DesktopWidget : Window, Celebrations.ICelebrationHost
         menu.Items.Add(add);
         menu.Items.Add(new Separator());
         menu.Items.Add(size);
-        menu.Items.Add(next);
         menu.Items.Add(calendar);
         menu.Items.Add(onTop);
         menu.Items.Add(hide);

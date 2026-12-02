@@ -262,6 +262,25 @@ public sealed class BillService
         return count;
     }
 
+    /// <summary>How many days ahead the desktop widget's "Next" list looks.</summary>
+    public const int ComingUpDays = 30;
+
+    /// <summary>
+    /// Unpaid bills that aren't due yet (their reminder hasn't started) but are due within the next
+    /// <paramref name="days"/> days, soonest first. Each bill appears once, with its next due date.
+    /// </summary>
+    public List<Bill> ComingUpBills(int days = ComingUpDays)
+    {
+        var now = Now;
+        var until = DateOnly.FromDateTime(now).AddDays(days);
+        return Data.Bills
+            .Where(b => !b.IsCompleted && !b.IsHidden && b.DueDate <= until
+                        && !BillSchedule.IsDueNow(BillSchedule.StatusOf(b, Settings, now)))
+            .OrderBy(b => b.DueDate)
+            .ThenBy(b => b.Name, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+    }
+
     /// <summary>Unpaid bills whose reminder has started or that are due/overdue, soonest first.</summary>
     public List<Bill> DueNowBills()
     {

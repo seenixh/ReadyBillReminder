@@ -169,41 +169,26 @@
                     <StackPanel x:Name="WidgetPage" Visibility="Collapsed">
                         <TextBlock Text="Desktop widget" Style="{StaticResource PageTitle}" />
                         <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,14"
-                                   Text="A small card on your desktop with the bills that are due, each with a Pay button." />
+                                   Text="A small card on your desktop with the bills that are due, each with a Pay button, and below them the bills due in the next 30 days (two at a time; scroll to see the rest)." />
 
                         <CheckBox x:Name="WidgetBox" Content="Show the desktop widget" FontWeight="SemiBold"
                                   Checked="WidgetBox_Changed" Unchecked="WidgetBox_Changed" />
-                        <Grid Margin="28,12,0,0">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                            </Grid.RowDefinitions>
-                            <TextBlock Text="Size" Style="{StaticResource RowLabel}" />
-                            <ComboBox Grid.Column="1" x:Name="WidgetSizeBox" FontSize="15" Width="180" HorizontalAlignment="Left" Margin="0,0,0,8"
-                                      AutomationProperties.Name="Widget size">
+                        <StackPanel Orientation="Horizontal" Margin="28,12,0,0">
+                            <TextBlock Text="Size" Style="{StaticResource RowLabel}" Margin="0,0,12,0" />
+                            <ComboBox x:Name="WidgetSizeBox" FontSize="15" Width="180" AutomationProperties.Name="Widget size">
                                 <ComboBoxItem Content="Small" />
                                 <ComboBoxItem Content="Medium (default)" />
                                 <ComboBoxItem Content="Large" />
                                 <ComboBoxItem Content="Extra large" />
                             </ComboBox>
-                            <TextBlock Grid.Row="1" Text="Next bills to show" Style="{StaticResource RowLabel}" Margin="0,0,12,0" />
-                            <c:NumberBox Grid.Row="1" Grid.Column="1" x:Name="WidgetUpcomingBox" Minimum="0" Maximum="10" HorizontalAlignment="Left"
-                                         AutomationName="Next bills to show on the widget" />
-                            <TextBlock Grid.Row="2" Grid.Column="1" Style="{StaticResource Hint}" Margin="0,4,0,0"
-                                       Text="How many of the bills coming up after the due ones are listed under “Next:” (0 hides them)." />
-                        </Grid>
+                        </StackPanel>
                         <CheckBox x:Name="WidgetOnTopBox" Content="Keep the widget on top of other windows" Margin="28,12,0,0" />
                         <TextBlock Style="{StaticResource OptionHint}" Margin="56,2,0,0"
                                    Text="When off, it sits on the desktop behind your apps (Win+D shows it)." />
 
                         <TextBlock Text="On the widget itself" Style="{StaticResource GroupTitle}" Margin="0,22,0,8" />
                         <TextBlock Style="{StaticResource Hint}"
-                                   Text="Drag it to move it and double-click it to open Ready Bill Reminder. Its pin button keeps it on top, and its ⋯ menu changes the size and the number of next bills too." />
+                                   Text="Drag it to move it and double-click it to open Ready Bill Reminder. Scroll the “Next 30 days” list with the mouse wheel. Its pin button keeps it on top, and its ⋯ menu changes the size too." />
                     </StackPanel>
 
                     <!-- ===== Paid animation ===== -->

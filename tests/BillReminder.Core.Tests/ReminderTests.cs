@@ -366,4 +366,25 @@ public class ReminderTests
         Assert.Throws<ArgumentException>(() => service.AddBill(input));
         Assert.Empty(service.Bills);
     }
+
+    [Fact]
+    public void Coming_up_lists_each_bill_due_in_the_next_30_days_that_isnt_due_yet()
+    {
+        var (service, _, _) = Service(T(2026, 12, 1, 9));
+        service.AddBill(Input("Rent", D(2026, 12, 1)));                                 // due now: in the main list instead
+        service.AddBill(Input("Phone", D(2026, 12, 3)));                                // its reminder has started
+        service.AddBill(Input("Water", D(2026, 12, 10)));
+        service.AddBill(Input("Alpha", D(2026, 12, 10)));
+        service.AddBill(Input("Lunch club", D(2026, 12, 8), RecurrenceKind.Weekly));    // listed once, by its next date
+        service.AddBill(Input("Gym", D(2026, 12, 31)));                                 // exactly 30 days away
+        service.AddBill(Input("Insurance", D(2027, 1, 1)));                             // 31 days away
+        var gift = service.AddBill(Input("Gift", D(2026, 12, 5), RecurrenceKind.OneTime));
+        service.MarkPaid(gift.Id, D(2026, 12, 1), null);
+        var old = service.AddBill(Input("Old plan", D(2026, 12, 15)));
+        service.HideBill(old.Id);
+
+        Assert.Equal(["Lunch club", "Alpha", "Water", "Gym"], service.ComingUpBills().Select(b => b.Name));
+        Assert.Equal(["Lunch club"], service.ComingUpBills(days: 7).Select(b => b.Name));
+        Assert.Equal(30, BillService.ComingUpDays);
+    }
 }
