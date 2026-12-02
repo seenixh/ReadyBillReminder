@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
@@ -18,8 +19,12 @@ namespace BillReminder.App.Views;
 /// desktop (or on top, if chosen), never takes focus from what you're doing, and stays out of the taskbar
 /// and Alt+Tab. When you press Win+D / "Show desktop" it brings itself back into view.
 /// </summary>
-public partial class DesktopWidget : Window
+public partial class DesktopWidget : Window, Celebrations.ICelebrationHost
 {
+    FrameworkElement Celebrations.ICelebrationHost.CelebrationArea => Frame;
+
+    double Celebrations.ICelebrationHost.CelebrationCornerRadius => Frame.CornerRadius.TopLeft * Scale.ScaleX;
+
     private const int GwlExStyle = -20;
     private const int WsExToolWindow = 0x00000080;
     private const int WsExNoActivate = 0x08000000;
@@ -93,6 +98,12 @@ public partial class DesktopWidget : Window
         CalendarPanel.Visibility = settings.WidgetShowCalendar ? Visibility.Visible : Visibility.Collapsed;
         CalendarButton.SetResourceReference(ForegroundProperty, settings.WidgetShowCalendar ? "Accent" : "TextPrimary");
         CalendarButton.ToolTip = settings.WidgetShowCalendar ? "Hide the calendar" : "Show a calendar of paid and unpaid bills";
+        OnTopButton.Content = settings.WidgetOnTop ? "" : ""; // pinned / pin
+        OnTopButton.SetResourceReference(ForegroundProperty, settings.WidgetOnTop ? "Accent" : "TextPrimary");
+        OnTopButton.ToolTip = settings.WidgetOnTop
+            ? "Kept on top of other windows. Click to let it sit behind your apps."
+            : "Keep the widget on top of other windows";
+        AutomationProperties.SetName(OnTopButton, settings.WidgetOnTop ? "Keep on top (on)" : "Keep on top (off)");
 
         var next = _service.Bills
             .Where(b => !b.IsCompleted && !b.IsHidden && !BillSchedule.IsDueNow(BillSchedule.StatusOf(b, settings, now)))
@@ -205,6 +216,12 @@ public partial class DesktopWidget : Window
             _calendarMonth = new DateOnly(today.Year, today.Month, 1);
         }
         _service.UpdateSettings(s => s.WidgetShowCalendar = show);
+    }
+
+    private void OnTopButton_Click(object sender, RoutedEventArgs e)
+    {
+        bool onTop = !_service.Settings.WidgetOnTop;
+        _service.UpdateSettings(s => s.WidgetOnTop = onTop);
     }
 
     private void PrevMonth_Click(object sender, RoutedEventArgs e) => ShiftMonth(-1);
@@ -334,7 +351,7 @@ public partial class DesktopWidget : Window
 
     private void Paid_Click(object sender, RoutedEventArgs e)
     {
-        if ((sender as FrameworkElement)?.DataContext is BillRowVm row) BillActions.MarkPaid(null, row.Bill);
+        if ((sender as FrameworkElement)?.DataContext is BillRowVm row) BillActions.MarkPaid(null, row.Bill, paidFrom: this);
     }
 
     private void OpenMenu(UIElement target, PlacementMode placement)

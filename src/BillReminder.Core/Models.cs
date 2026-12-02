@@ -131,6 +131,34 @@ public enum PaidAnimation
     Surprise,
 }
 
+/// <summary>How fast the paid animation plays.</summary>
+public enum AnimationSpeed
+{
+    Normal,
+    Fast,
+    Faster,
+}
+
+/// <summary>Where the paid animation plays.</summary>
+public enum AnimationPlace
+{
+    /// <summary>Over the whole screen.</summary>
+    FullScreen,
+    /// <summary>Only inside the window the bill was paid from: the main window, the widget or the reminder pop-up.</summary>
+    InsideWindow,
+}
+
+public static class AnimationSpeeds
+{
+    /// <summary>How many times faster than normal the animation (and its sound) runs.</summary>
+    public static double Factor(this AnimationSpeed speed) => speed switch
+    {
+        AnimationSpeed.Fast => 1.5,
+        AnimationSpeed.Faster => 2.0,
+        _ => 1.0,
+    };
+}
+
 public sealed class WindowBounds
 {
     public double Left { get; set; }
@@ -180,6 +208,11 @@ public sealed class AppSettings
     /// <summary>Play a short animation every time a bill is marked paid.</summary>
     public bool PlayPaidAnimation { get; set; }
     public PaidAnimation PaidAnimation { get; set; } = PaidAnimation.Confetti;
+    public AnimationSpeed PaidAnimationSpeed { get; set; } = AnimationSpeed.Normal;
+    public AnimationPlace PaidAnimationPlace { get; set; } = AnimationPlace.FullScreen;
+
+    /// <summary>Play the animation's sound along with it.</summary>
+    public bool PlayPaidSound { get; set; }
 
     /// <summary>Save a copy of all data to <see cref="BackupFolder"/> every day at <see cref="BackupTime"/>.</summary>
     public bool ScheduledBackupEnabled { get; set; }
@@ -248,6 +281,8 @@ public sealed class AppData
         if (!Enum.IsDefined(Settings.Theme)) Settings.Theme = AppTheme.Light;
         if (!Enum.IsDefined(Settings.WidgetSize)) Settings.WidgetSize = WidgetSize.Medium;
         if (!Enum.IsDefined(Settings.PaidAnimation)) Settings.PaidAnimation = PaidAnimation.Confetti;
+        if (!Enum.IsDefined(Settings.PaidAnimationSpeed)) Settings.PaidAnimationSpeed = AnimationSpeed.Normal;
+        if (!Enum.IsDefined(Settings.PaidAnimationPlace)) Settings.PaidAnimationPlace = AnimationPlace.FullScreen;
         Settings.WidgetUpcomingCount = Math.Clamp(Settings.WidgetUpcomingCount, 0, AppSettings.MaxWidgetUpcoming);
         Settings.BackupsToKeep = Math.Clamp(Settings.BackupsToKeep, 1, AppSettings.MaxBackupsToKeep);
         if (string.IsNullOrWhiteSpace(Settings.BackupFolder)) Settings.BackupFolder = null;

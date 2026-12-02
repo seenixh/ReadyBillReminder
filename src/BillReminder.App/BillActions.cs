@@ -31,7 +31,11 @@ internal static class BillActions
     /// <summary>Raised after an action that can be undone with one click (message, undo).</summary>
     public static event Action<string, Action>? UndoableActionDone;
 
-    public static void MarkPaid(Window? owner, Bill bill)
+    /// <summary>
+    /// Asks for the payment details and records it. <paramref name="paidFrom"/> is the window the Pay button was in
+    /// when it isn't the <paramref name="owner"/> (the widget), so the animation can play inside it.
+    /// </summary>
+    public static void MarkPaid(Window? owner, Bill bill, Window? paidFrom = null)
     {
         if (!Exists(owner, bill) || bill.IsCompleted) return;
 
@@ -45,8 +49,7 @@ internal static class BillActions
         }, owner);
         if (result != true || bill.LastPayment is not { } payment) return;
 
-        if (Service.Settings.PlayPaidAnimation)
-            CelebrationPlayer.Play(Service.Settings.PaidAnimation, where, $"{bill.Name} · {payment.PaidOn:MMM d, yyyy}");
+        CelebrationPlayer.PlayForPayment(Service.Settings, where, $"{bill.Name} · {payment.PaidOn:MMM d, yyyy}", paidFrom, owner);
 
         var next = bill.IsCompleted ? "" : $" Next due {BillText.LongDate(bill.DueDate)}.";
         UndoableActionDone?.Invoke($"“{bill.Name}” marked paid.{next}", () =>

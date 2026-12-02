@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using BillReminder.Core;
 
 namespace BillReminder.App.Celebrations;
 
@@ -23,7 +24,7 @@ internal sealed class ConfettiCelebration : Celebration
         double w = area.Width, h = area.Height;
         _gravity = 0.7 * h;
         var colors = Festive.Colors.Select(c => (Front: Festive.Brush(c), Back: Festive.Brush(Festive.Darken(c, 0.25)))).ToArray();
-        int perCannon = (int)Math.Clamp(w / 9, 110, 190);
+        int perCannon = (int)Math.Clamp(w / 9, Math.Min(110, w / 4), 190); // fewer pieces in a small window
 
         foreach (int side in new[] { -1, 1 })
         {
@@ -59,6 +60,14 @@ internal sealed class ConfettiCelebration : Celebration
     }
 
     public override double Duration => 4.4;
+
+    public override IEnumerable<SoundCue> SoundCues() =>
+    [
+        new(0.0, SoundEffect.Pop),
+        new(0.06, SoundEffect.Pop, Volume: 0.9, Pitch: 0.88),
+        new(0.1, SoundEffect.PartyHorn, Volume: 0.9),
+        new(0.35, SoundEffect.Rustle, Length: 3.4),
+    ];
 
     protected override void Update(double dt)
     {
@@ -165,6 +174,19 @@ internal sealed class FireworksCelebration : Celebration
     }
 
     public override double Duration => 5.0;
+
+    public override IEnumerable<SoundCue> SoundCues()
+    {
+        for (int i = 0; i < _shells.Count; i++)
+        {
+            var shell = _shells[i];
+            double burst = shell.LaunchAt + shell.RiseTime;
+            double pitch = 0.88 + 0.06 * (i % 5);
+            yield return new SoundCue(shell.LaunchAt, SoundEffect.Whistle, Volume: 0.8, Pitch: pitch, Length: shell.RiseTime);
+            yield return new SoundCue(burst, SoundEffect.Boom, Volume: 0.75 + 0.05 * (i % 4), Pitch: 2 - pitch);
+            yield return new SoundCue(burst + 0.2, SoundEffect.Crackle, Volume: 0.8, Length: shell.Style == Style.Willow ? 1.4 : 0.9);
+        }
+    }
 
     private (FadingBrush Brush, FadingPen Trail) Paint(Color c)
     {
@@ -287,9 +309,12 @@ internal sealed class CoinShowerCelebration : Celebration
     private sealed class Coin
     {
         public double X, Y, VX, VY, Size, Spin, SpinSpeed, Delay, Glint = -1;
+        public double StartY, StartVY;
         public int Bounces;
         public bool Resting;
     }
+
+    private const double Bounce = 0.36;
 
     private static readonly Lazy<Drawing> Face = new(BuildFace);
     private readonly List<Coin> _coins = [];
@@ -300,11 +325,11 @@ internal sealed class CoinShowerCelebration : Celebration
     {
         double w = area.Width, h = area.Height;
         _gravity = 1.6 * h;
-        int count = (int)Math.Clamp(w / 55, 26, 50);
+        int count = (int)Math.Clamp(w / 55, Math.Min(26, w / 20), 50); // fewer coins in a small window
         for (int i = 0; i < count; i++)
         {
             double size = Range(30, 46) * Scale;
-            _coins.Add(new Coin
+            var coin = new Coin
             {
                 X = (i + Range(0.1, 0.9)) / count * w,
                 Y = -size - Range(0, 0.2) * h,
@@ -314,11 +339,34 @@ internal sealed class CoinShowerCelebration : Celebration
                 Spin = Range(0, Math.PI),
                 SpinSpeed = Range(5, 11) * (Random.Next(2) == 0 ? -1 : 1),
                 Delay = Range(0, 1.0),
-            });
+            };
+            coin.StartY = coin.Y;
+            coin.StartVY = coin.VY;
+            _coins.Add(coin);
         }
     }
 
     public override double Duration => 4.0;
+
+    public override IEnumerable<SoundCue> SoundCues()
+    {
+        var cues = new List<SoundCue> { new(0, SoundEffect.Register) };
+        double g = _gravity, h = Area.Height;
+        foreach (var c in _coins)
+        {
+            // When each coin hits the floor, and its first bounce: the same falling as Update, worked out ahead.
+            double floor = h - c.Size / 2 - 4;
+            double drop = Math.Max(0, floor - c.StartY);
+            double fall = (-c.StartVY + Math.Sqrt(c.StartVY * c.StartVY + 2 * g * drop)) / g;
+            double at = c.Delay + fall;
+            double pitch = 38 * Scale / c.Size; // bigger coins ring lower
+            cues.Add(new SoundCue(at, SoundEffect.Clink, Volume: 0.8, Pitch: pitch));
+
+            double up = (c.StartVY + g * fall) * Bounce;
+            if (up >= 0.05 * h) cues.Add(new SoundCue(at + 2 * up / g, SoundEffect.Clink, Volume: 0.4, Pitch: pitch));
+        }
+        return cues.Where(c => c.At < Duration).OrderBy(c => c.At).Take(70);
+    }
 
     protected override void Update(double dt)
     {
@@ -346,7 +394,7 @@ internal sealed class CoinShowerCelebration : Celebration
                 c.Y = floor;
                 c.Bounces++;
                 if (c.Bounces == 1) c.Glint = 0;
-                c.VY = -c.VY * 0.36;
+                c.VY = -c.VY * Bounce;
                 c.VX *= 0.6;
                 c.SpinSpeed *= 0.5;
                 if (c.Bounces >= 3 || Math.Abs(c.VY) < 0.05 * Area.Height) c.Resting = true;
@@ -424,6 +472,7 @@ internal sealed class PaidStampCelebration : Celebration
     private readonly Brush _texture;
     private readonly List<(Point At, double Radius)> _splats = [];
     private readonly Brush _ink = Festive.Brush(Ink);
+    private readonly double _fit;
 
     public PaidStampCelebration(Size area, Point focus, string? caption, int seed) : base(area, focus, seed)
     {
@@ -440,6 +489,12 @@ internal sealed class PaidStampCelebration : Celebration
         var frame = new Rect(-contentWidth / 2 - pad, -(wordHeight + subtitleHeight) / 2 - pad * 0.8,
             contentWidth + pad * 2, wordHeight + subtitleHeight + pad * 1.6);
         double wordCenter = frame.Top + pad * 0.8 + wordHeight / 2;
+
+        // Shrink the stamp to fit a small window (the widget), counting its tilt and the ink spots around it.
+        double tilt = 11 * Math.PI / 180, margin = 2 * 34 * s;
+        double tiltedWidth = frame.Width * Math.Cos(tilt) + frame.Height * Math.Sin(tilt) + margin;
+        double tiltedHeight = frame.Width * Math.Sin(tilt) + frame.Height * Math.Cos(tilt) + margin;
+        _fit = Math.Min(1, Math.Min(0.96 * area.Width / tiltedWidth, 0.92 * area.Height / tiltedHeight));
 
         var group = new DrawingGroup();
         using (var dc = group.Open())
@@ -474,6 +529,12 @@ internal sealed class PaidStampCelebration : Celebration
     }
 
     public override double Duration => 2.6;
+
+    public override IEnumerable<SoundCue> SoundCues() =>
+    [
+        new(0, SoundEffect.Whoosh, Volume: 0.7, Length: Impact),
+        new(Impact, SoundEffect.Thud),
+    ];
 
     protected override void Update(double dt)
     {
@@ -512,7 +573,7 @@ internal sealed class PaidStampCelebration : Celebration
         }
 
         var m = Matrix.Identity;
-        m.Scale(scale, scale);
+        m.Scale(scale * _fit, scale * _fit);
         m.Rotate(-11);
         m.Translate(Focus.X + shakeX, Focus.Y + shakeY);
         dc.PushTransform(new MatrixTransform(m));
@@ -600,7 +661,7 @@ internal sealed class BalloonsCelebration : Celebration
     {
         double w = area.Width, h = area.Height;
         var bodies = BalloonColors.Select(BuildBody).ToArray();
-        int count = (int)Math.Clamp(w / 140, 10, 20);
+        int count = (int)Math.Clamp(w / 140, Math.Min(10, w / 45), 20); // fewer balloons in a small window
         for (int i = 0; i < count; i++)
         {
             double size = Range(62, 86) * Scale;
@@ -626,6 +687,17 @@ internal sealed class BalloonsCelebration : Celebration
     }
 
     public override double Duration => 5.0;
+
+    // A cheerful rising arpeggio (C, E, G, C) as the balloons float up, then a little sparkle.
+    public override IEnumerable<SoundCue> SoundCues() =>
+    [
+        new(0.05, SoundEffect.Whoosh, Volume: 0.35, Length: 0.9),
+        new(0.15, SoundEffect.Chime, Volume: 0.8),
+        new(0.3, SoundEffect.Chime, Volume: 0.8, Pitch: SoundCue.Semitones(4)),
+        new(0.45, SoundEffect.Chime, Volume: 0.8, Pitch: SoundCue.Semitones(7)),
+        new(0.6, SoundEffect.Chime, Volume: 0.9, Pitch: SoundCue.Semitones(12)),
+        new(0.75, SoundEffect.Sparkle, Volume: 0.7, Length: 1.2),
+    ];
 
     protected override void Update(double dt)
     {
@@ -745,6 +817,14 @@ internal sealed class CheckMarkCelebration : Celebration
     }
 
     public override double Duration => 2.3;
+
+    // A two-note "ding-ding" as the check draws itself in, and a sparkle as the sparkles fly out.
+    public override IEnumerable<SoundCue> SoundCues() =>
+    [
+        new(0.2, SoundEffect.Chime, Volume: 0.9, Pitch: SoundCue.Semitones(4)),
+        new(0.36, SoundEffect.Chime, Volume: 0.9, Pitch: SoundCue.Semitones(11)),
+        new(0.32, SoundEffect.Sparkle, Volume: 0.7, Length: 0.8),
+    ];
 
     protected override void Update(double dt)
     {

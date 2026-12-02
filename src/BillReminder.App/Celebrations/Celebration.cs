@@ -48,6 +48,12 @@ internal abstract class Celebration
 
     public abstract void Draw(DrawingContext dc);
 
+    /// <summary>
+    /// The sound that goes with this run, as moments on the animation's own clock (so a burst sounds when it's seen).
+    /// It's worked out from the same numbers the animation uses, before the animation starts.
+    /// </summary>
+    public abstract IEnumerable<SoundCue> SoundCues();
+
     /// <summary>1 until the last <paramref name="seconds"/> of the animation, then down to 0.</summary>
     protected double EndFade(double seconds) => Math.Clamp((Duration - Elapsed) / seconds, 0, 1);
 

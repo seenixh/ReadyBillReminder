@@ -18,7 +18,7 @@
     <Company>seenixh</Company>
     <Copyright>Copyright © 2026 seenixh</Copyright>
     <!-- The release version. The installer and the updater both read it; bump it for every release. -->
-    <Version>1.1.0</Version>
+    <Version>1.2.0</Version>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <!-- DPI awareness is set in app.manifest, which is the right place for a WPF app. -->
     <NoWarn>$(NoWarn);WFO0003</NoWarn>

@@ -9,8 +9,12 @@ namespace BillReminder.App.Views;
 /// A small always-on-top card in the corner of the screen listing the bills that need attention.
 /// It stays until the user closes it, so a reminder can't silently disappear the way a notification can.
 /// </summary>
-public partial class ReminderPopup : Window
+public partial class ReminderPopup : Window, Celebrations.ICelebrationHost
 {
+    FrameworkElement Celebrations.ICelebrationHost.CelebrationArea => Card;
+
+    double Celebrations.ICelebrationHost.CelebrationCornerRadius => Card.CornerRadius.TopLeft;
+
     private readonly BillService _service;
     private readonly bool _isTest;
 

@@ -42,14 +42,39 @@
 
         <TextBlock Text="When I mark a bill paid" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource Accent}" Margin="0,0,0,8" />
         <CheckBox x:Name="AnimationBox" Content="Play an animation" Margin="0,0,0,4" />
-        <StackPanel Orientation="Horizontal" Margin="28,6,0,4">
+        <Grid Margin="28,6,0,4">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
             <TextBlock Text="Animation" VerticalAlignment="Center" Margin="0,0,10,0" />
-            <ComboBox x:Name="AnimationKindBox" FontSize="15" VerticalAlignment="Center" Width="300" AutomationProperties.Name="Paid animation" />
-            <Button Content="Preview" Style="{StaticResource BaseButton}" Click="PreviewAnimation_Click" Margin="10,0,0,0"
-                    ToolTip="Play the selected animation now" AutomationProperties.Name="Preview animation" />
-        </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal">
+                <ComboBox x:Name="AnimationKindBox" FontSize="15" VerticalAlignment="Center" Width="300" AutomationProperties.Name="Paid animation" />
+                <Button Content="Preview" Style="{StaticResource BaseButton}" Click="PreviewAnimation_Click" Margin="10,0,0,0"
+                        ToolTip="Play it now, with the speed, place and sound chosen here" AutomationProperties.Name="Preview animation" />
+            </StackPanel>
+            <TextBlock Grid.Row="1" Text="Speed" VerticalAlignment="Center" Margin="0,8,10,0" />
+            <ComboBox Grid.Row="1" Grid.Column="1" x:Name="AnimationSpeedBox" FontSize="15" Width="160" Margin="0,8,0,0"
+                      HorizontalAlignment="Left" AutomationProperties.Name="Animation speed">
+                <ComboBoxItem Content="Normal" />
+                <ComboBoxItem Content="Fast" />
+                <ComboBoxItem Content="Faster" />
+            </ComboBox>
+            <TextBlock Grid.Row="2" Text="Where" VerticalAlignment="Center" Margin="0,8,10,0" />
+            <ComboBox Grid.Row="2" Grid.Column="1" x:Name="AnimationPlaceBox" FontSize="15" Width="300" Margin="0,8,0,0"
+                      HorizontalAlignment="Left" AutomationProperties.Name="Where the animation plays">
+                <ComboBoxItem Content="Full screen" />
+                <ComboBoxItem Content="Only inside the app or widget" />
+            </ComboBox>
+        </Grid>
+        <CheckBox x:Name="SoundBox" Content="Play a sound with it" Margin="28,8,0,4" />
         <TextBlock Style="{StaticResource Hint}" Margin="28,0,0,14"
-                   Text="Try any of them with Preview before you turn it on. It plays for a few seconds over your screen, and clicks go straight through it." />
+                   Text="Try any of them with Preview before you turn it on. “Only inside” plays it just in the window where you marked the bill paid: the app, the widget or the reminder pop-up (Preview shows it in this window). Clicks go straight through it, and each animation has its own sound." />
 
         <TextBlock Text="Reminders" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource Accent}" Margin="0,0,0,8" />
         <Grid Margin="0,0,0,6">

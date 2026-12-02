@@ -24,6 +24,9 @@
                     <Button x:Name="MenuButton" DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE712;"
                             Padding="7,3" MinHeight="0" MinWidth="0" FontSize="14" Click="MenuButton_Click"
                             ToolTip="Open, add a bill, size, keep on top, hide" AutomationProperties.Name="Widget menu" />
+                    <Button x:Name="OnTopButton" DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE718;"
+                            Padding="7,3" MinHeight="0" MinWidth="0" FontSize="14" Click="OnTopButton_Click"
+                            ToolTip="Keep the widget on top of other windows" AutomationProperties.Name="Keep on top" />
                     <Button x:Name="CalendarButton" DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE787;"
                             Padding="7,3" MinHeight="0" MinWidth="0" FontSize="14" Click="CalendarButton_Click"
                             ToolTip="Show or hide the calendar" AutomationProperties.Name="Show calendar" />

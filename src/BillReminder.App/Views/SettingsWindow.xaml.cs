@@ -52,6 +52,9 @@ public partial class SettingsWindow : Window
         AnimationBox.IsChecked = s.PlayPaidAnimation;
         foreach (var (_, name) in Celebration.Choices) AnimationKindBox.Items.Add(name);
         AnimationKindBox.SelectedIndex = Math.Max(0, Celebration.Choices.ToList().FindIndex(c => c.Kind == s.PaidAnimation));
+        AnimationSpeedBox.SelectedIndex = (int)s.PaidAnimationSpeed;
+        AnimationPlaceBox.SelectedIndex = (int)s.PaidAnimationPlace;
+        SoundBox.IsChecked = s.PlayPaidSound;
 
         // Backup & export
         BackupBox.IsChecked = s.ScheduledBackupEnabled;
@@ -136,6 +139,9 @@ public partial class SettingsWindow : Window
             s.WidgetUpcomingCount = WidgetUpcomingBox.Value;
             s.PlayPaidAnimation = AnimationBox.IsChecked == true;
             s.PaidAnimation = SelectedAnimation;
+            s.PaidAnimationSpeed = SelectedSpeed;
+            s.PaidAnimationPlace = SelectedPlace;
+            s.PlayPaidSound = SoundBox.IsChecked == true;
             s.ScheduledBackupEnabled = backupOn;
             s.BackupFolder = _backupFolder;
             s.BackupTime = backupTime;
@@ -173,8 +179,19 @@ public partial class SettingsWindow : Window
     private PaidAnimation SelectedAnimation =>
         AnimationKindBox.SelectedIndex >= 0 ? Celebration.Choices[AnimationKindBox.SelectedIndex].Kind : PaidAnimation.Confetti;
 
-    private void PreviewAnimation_Click(object sender, RoutedEventArgs e) =>
-        CelebrationPlayer.Play(SelectedAnimation, CelebrationPlayer.ScreenBoundsOf(this), $"Sample bill · {_service.Today:MMM d, yyyy}");
+    private AnimationSpeed SelectedSpeed =>
+        AnimationSpeedBox.SelectedIndex >= 0 ? (AnimationSpeed)AnimationSpeedBox.SelectedIndex : AnimationSpeed.Normal;
+
+    private AnimationPlace SelectedPlace =>
+        AnimationPlaceBox.SelectedIndex >= 0 ? (AnimationPlace)AnimationPlaceBox.SelectedIndex : AnimationPlace.FullScreen;
+
+    /// <summary>Plays the chosen animation as it would be: "only inside" plays it in this Settings window.</summary>
+    private void PreviewAnimation_Click(object sender, RoutedEventArgs e)
+    {
+        var stage = SelectedPlace == AnimationPlace.InsideWindow ? CelebrationStage.Inside(this) : null;
+        CelebrationPlayer.Play(SelectedAnimation, SelectedSpeed, SoundBox.IsChecked == true,
+            stage ?? CelebrationStage.FullScreen(CelebrationPlayer.ScreenBoundsOf(this)), $"Sample bill · {_service.Today:MMM d, yyyy}");
+    }
 
     // ----- Backup & export -----
 
