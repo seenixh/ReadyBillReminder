@@ -96,6 +96,7 @@ public sealed class DataFileTests : IDisposable
             s.PlayPaidAnimation = true;
             s.PaidAnimation = PaidAnimation.Fireworks;
             s.WidgetSize = WidgetSize.Large;
+            s.WidgetNextRows = 5;
         });
         return service.Data;
     }
@@ -115,6 +116,7 @@ public sealed class DataFileTests : IDisposable
         Assert.Equal(PaidAnimation.Fireworks, data.Settings.PaidAnimation);
         Assert.True(data.Settings.PlayPaidAnimation);
         Assert.Equal(WidgetSize.Large, data.Settings.WidgetSize);
+        Assert.Equal(5, data.Settings.WidgetNextRows);
         Assert.Empty(Directory.GetFiles(_dir, "*.tmp"));
     }
 
@@ -239,12 +241,14 @@ public class RestoreTests
             Settings = new AppSettings
             {
                 BackupsToKeep = 0,
+                WidgetNextRows = 99,
                 PaidAnimation = (PaidAnimation)99,
                 BackupFolder = "   ",
             },
         };
         data.Normalize();
         Assert.Equal(1, data.Settings.BackupsToKeep);
+        Assert.Equal(AppSettings.MaxWidgetNextRows, data.Settings.WidgetNextRows);
         Assert.Equal(PaidAnimation.Confetti, data.Settings.PaidAnimation);
         Assert.Null(data.Settings.BackupFolder);
     }

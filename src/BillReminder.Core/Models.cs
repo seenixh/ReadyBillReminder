@@ -200,6 +200,15 @@ public sealed class AppSettings
     /// <summary>Show the small month calendar under the widget's bill list.</summary>
     public bool WidgetShowCalendar { get; set; }
 
+    public const int MaxWidgetNextRows = 30;
+    public const int DefaultWidgetNextRows = 2;
+
+    /// <summary>
+    /// How many bills the widget's "Next 30 days" list shows at once (the rest scroll); 0 hides the list.
+    /// Set by dragging the bar under the list.
+    /// </summary>
+    public int WidgetNextRows { get; set; } = DefaultWidgetNextRows;
+
     /// <summary>Play a short animation every time a bill is marked paid.</summary>
     public bool PlayPaidAnimation { get; set; }
     public PaidAnimation PaidAnimation { get; set; } = PaidAnimation.Confetti;
@@ -279,6 +288,7 @@ public sealed class AppData
         if (!Enum.IsDefined(Settings.PaidAnimationSpeed)) Settings.PaidAnimationSpeed = AnimationSpeed.Normal;
         if (!Enum.IsDefined(Settings.PaidAnimationPlace)) Settings.PaidAnimationPlace = AnimationPlace.FullScreen;
         Settings.BackupsToKeep = Math.Clamp(Settings.BackupsToKeep, 1, AppSettings.MaxBackupsToKeep);
+        Settings.WidgetNextRows = Math.Clamp(Settings.WidgetNextRows, 0, AppSettings.MaxWidgetNextRows);
         if (string.IsNullOrWhiteSpace(Settings.BackupFolder)) Settings.BackupFolder = null;
         else Settings.BackupFolder = Settings.BackupFolder.Trim();
         if (double.IsNaN(Settings.LeftPaneWidth) || Settings.LeftPaneWidth is < 200 or > 1500)

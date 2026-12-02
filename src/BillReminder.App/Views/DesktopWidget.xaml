@@ -23,7 +23,7 @@
                 <DockPanel Margin="0,0,0,6" Background="Transparent" ToolTip="Drag to move · double-click to open Ready Bill Reminder">
                     <Button x:Name="MenuButton" DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE712;"
                             Padding="7,3" MinHeight="0" MinWidth="0" FontSize="14" Click="MenuButton_Click"
-                            ToolTip="Open, add a bill, size, keep on top, hide" AutomationProperties.Name="Widget menu" />
+                            ToolTip="Open, add a bill, size, next 30 days, keep on top, hide" AutomationProperties.Name="Widget menu" />
                     <Button x:Name="OnTopButton" DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE718;"
                             Padding="7,3" MinHeight="0" MinWidth="0" FontSize="14" Click="OnTopButton_Click"
                             ToolTip="Keep the widget on top of other windows" AutomationProperties.Name="Keep on top" />
@@ -76,14 +76,39 @@
                     </ItemsControl>
                 </ScrollViewer>
 
-                <!-- The bills due in the next 30 days that aren't due yet: two show at a time, scroll for the rest. -->
+                <!--
+                    The bills due in the next 30 days that aren't due yet. It shows as many at once as the user
+                    chose by dragging the bar under it (dragged all the way up, the list is hidden); the rest scroll.
+                    CanContentScroll scrolls by whole bills, so a bill is never cut in half.
+                -->
                 <StackPanel x:Name="NextPanel" Margin="0,6,6,0">
                     <TextBlock x:Name="NextHeader" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}"
                                Margin="0,0,0,1" />
                     <ScrollViewer x:Name="NextScroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
-                                  CanContentScroll="False" Focusable="False" PreviewMouseWheel="NextScroller_PreviewMouseWheel">
+                                  CanContentScroll="True" Focusable="False" PreviewMouseWheel="NextScroller_PreviewMouseWheel">
                         <StackPanel x:Name="NextList" AutomationProperties.Name="Bills due in the next 30 days" />
                     </ScrollViewer>
+                    <Thumb x:Name="NextGrip" Height="10" Cursor="SizeNS" AutomationProperties.Name="Resize the next 30 days list"
+                           DragStarted="NextGrip_DragStarted" DragDelta="NextGrip_DragDelta" DragCompleted="NextGrip_DragCompleted">
+                        <Thumb.Template>
+                            <ControlTemplate TargetType="Thumb">
+                                <Border Background="Transparent">
+                                    <Border x:Name="Bar" Width="30" Height="3" CornerRadius="1.5" Background="{DynamicResource TextMuted}"
+                                            Opacity="0.7" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="Bar" Property="Background" Value="{DynamicResource Accent}" />
+                                        <Setter TargetName="Bar" Property="Opacity" Value="1" />
+                                    </Trigger>
+                                    <Trigger Property="IsDragging" Value="True">
+                                        <Setter TargetName="Bar" Property="Background" Value="{DynamicResource Accent}" />
+                                        <Setter TargetName="Bar" Property="Opacity" Value="1" />
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Thumb.Template>
+                    </Thumb>
                 </StackPanel>
 
                 <!-- Mini calendar: blue dot = unpaid bill that day, black dot = paid. Hover a day to see its bills. -->

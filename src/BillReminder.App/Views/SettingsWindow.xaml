@@ -169,7 +169,7 @@
                     <StackPanel x:Name="WidgetPage" Visibility="Collapsed">
                         <TextBlock Text="Desktop widget" Style="{StaticResource PageTitle}" />
                         <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,14"
-                                   Text="A small card on your desktop with the bills that are due, each with a Pay button, and below them the bills due in the next 30 days (two at a time; scroll to see the rest)." />
+                                   Text="A small card on your desktop with the bills that are due, each with a Pay button, and below them the bills due in the next 30 days." />
 
                         <CheckBox x:Name="WidgetBox" Content="Show the desktop widget" FontWeight="SemiBold"
                                   Checked="WidgetBox_Changed" Unchecked="WidgetBox_Changed" />
@@ -188,7 +188,7 @@
 
                         <TextBlock Text="On the widget itself" Style="{StaticResource GroupTitle}" Margin="0,22,0,8" />
                         <TextBlock Style="{StaticResource Hint}"
-                                   Text="Drag it to move it and double-click it to open Ready Bill Reminder. Scroll the “Next 30 days” list with the mouse wheel. Its pin button keeps it on top, and its ⋯ menu changes the size too." />
+                                   Text="Drag it to move it and double-click it to open Ready Bill Reminder. Drag the bar under the “Next 30 days” list to show more or fewer bills at once (all the way up hides the list), and scroll it for the rest. Its pin button keeps it on top, and its ⋯ menu changes the size too." />
                     </StackPanel>
 
                     <!-- ===== Paid animation ===== -->

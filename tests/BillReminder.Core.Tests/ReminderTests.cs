@@ -387,4 +387,42 @@ public class ReminderTests
         Assert.Equal(["Lunch club"], service.ComingUpBills(days: 7).Select(b => b.Name));
         Assert.Equal(30, BillService.ComingUpDays);
     }
+
+    [Theory]
+    [InlineData(2, 0, 2)]       // no movement
+    [InlineData(2, 8, 2)]       // less than half a row
+    [InlineData(2, 10, 3)]      // more than half a row down: one more bill
+    [InlineData(2, 9, 3)]       // exactly half a row
+    [InlineData(2, -10, 1)]     // up: one fewer
+    [InlineData(2, -30, 0)]     // up past the last row: hidden
+    [InlineData(2, -500, 0)]
+    [InlineData(2, 500, 7)]     // never more rows than bills
+    [InlineData(0, 10, 1)]      // dragging a hidden list open again
+    [InlineData(9, 0, 7)]       // a saved size bigger than the list
+    public void Dragging_the_next_list_bar_changes_it_by_whole_rows(int startRows, double pixelsMoved, int expected)
+    {
+        Assert.Equal(expected, WidgetNextList.RowsAfterDrag(startRows, pixelsMoved, pixelsPerRow: 18, mostRows: 7));
+    }
+
+    [Fact]
+    public void Dragging_the_next_list_bar_ignores_nonsense()
+    {
+        Assert.Equal(2, WidgetNextList.RowsAfterDrag(2, double.NaN, 18, 7));
+        Assert.Equal(2, WidgetNextList.RowsAfterDrag(2, 50, 0, 7));
+        Assert.Equal(0, WidgetNextList.RowsAfterDrag(2, 50, 18, 0));
+    }
+
+    [Fact]
+    public void The_next_30_days_list_shows_two_bills_by_default_and_can_be_hidden()
+    {
+        Assert.Equal(2, new AppSettings().WidgetNextRows);
+
+        var hidden = new AppData { Settings = new AppSettings { WidgetNextRows = 0 } };
+        hidden.Normalize();
+        Assert.Equal(0, hidden.Settings.WidgetNextRows);
+
+        var odd = new AppData { Settings = new AppSettings { WidgetNextRows = -3 } };
+        odd.Normalize();
+        Assert.Equal(0, odd.Settings.WidgetNextRows);
+    }
 }

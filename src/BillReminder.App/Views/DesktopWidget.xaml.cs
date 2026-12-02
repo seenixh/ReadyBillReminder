@@ -73,20 +73,63 @@ public partial class DesktopWidget : Window, Celebrations.ICelebrationHost
             _foregroundHook = IntPtr.Zero;
         };
 
-        NextScroller.MaxHeight = NextVisibleRows * NextRowHeight;
         Refresh(force: true);
     }
 
-    /// <summary>One bill per notch of the mouse wheel, so the list moves along a bill at a time.</summary>
+    // ----- "Next 30 days" list -----
+
+    // Each bill in the list is one row this tall; the list shows a whole number of rows.
+    private const double NextRowHeight = 18;
+
+    private int _dragStartRows, _dragRows;
+    private double _dragStartScreenY, _dragPixelsPerRow;
+
+    /// <summary>One bill per notch of the mouse wheel (the list scrolls by whole bills).</summary>
     private void NextScroller_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
     {
-        NextScroller.ScrollToVerticalOffset(NextScroller.VerticalOffset - Math.Sign(e.Delta) * NextRowHeight);
+        if (e.Delta < 0) NextScroller.LineDown();
+        else if (e.Delta > 0) NextScroller.LineUp();
         e.Handled = true;
     }
 
-    // The "Next 30 days" list shows this many bills at a time; the rest are a scroll away.
-    private const int NextVisibleRows = 2;
-    private const double NextRowHeight = 18;
+    /// <summary>Shows this many bills at once (0 hides the list, leaving only the bar to drag it open again).</summary>
+    private void ShowNextRows(int rows)
+    {
+        NextScroller.MaxHeight = rows * NextRowHeight;
+        var shown = rows > 0 ? Visibility.Visible : Visibility.Collapsed;
+        NextHeader.Visibility = shown;
+        NextScroller.Visibility = shown;
+        NextGrip.ToolTip = rows > 0
+            ? "Drag to show more or fewer bills. Drag all the way up to hide them."
+            : $"Drag down to show the bills due in the next {BillService.ComingUpDays} days";
+    }
+
+    private int MostNextRows => Math.Clamp(NextList.Children.Count, 1, AppSettings.MaxWidgetNextRows);
+
+    private double MouseScreenY() => PointToScreen(Mouse.GetPosition(this)).Y;
+
+    // The size follows how far the mouse has moved since the drag began (in screen pixels), in whole rows. That
+    // stays right even when the widget itself moves to stay on screen as it grows.
+    private void NextGrip_DragStarted(object sender, DragStartedEventArgs e)
+    {
+        _dragStartRows = _dragRows = Math.Min(_service.Settings.WidgetNextRows, MostNextRows);
+        _dragStartScreenY = MouseScreenY();
+        double dpi = PresentationSource.FromVisual(this)?.CompositionTarget?.TransformToDevice.M22 ?? 1;
+        _dragPixelsPerRow = NextRowHeight * Scale.ScaleY * dpi;
+    }
+
+    private void NextGrip_DragDelta(object sender, DragDeltaEventArgs e)
+    {
+        int rows = WidgetNextList.RowsAfterDrag(_dragStartRows, MouseScreenY() - _dragStartScreenY, _dragPixelsPerRow, MostNextRows);
+        if (rows == _dragRows) return;
+        _dragRows = rows;
+        ShowNextRows(rows);
+    }
+
+    private void NextGrip_DragCompleted(object sender, DragCompletedEventArgs e)
+    {
+        if (_dragRows != _service.Settings.WidgetNextRows) _service.UpdateSettings(s => s.WidgetNextRows = _dragRows);
+    }
 
     public ObservableCollection<BillRowVm> Items { get; } = [];
     public ObservableCollection<MiniDayVm> Days { get; } = [];
@@ -123,6 +166,7 @@ public partial class DesktopWidget : Window, Celebrations.ICelebrationHost
                         + $"#{today.DayNumber}#{string.Join(",", next.Select(b => $"{b.Id:N}{b.DueDate}{b.Name}"))}#{settings.WidgetOnTop}"
                         + $"#{settings.WidgetShowCalendar}#{_calendarMonth.DayNumber}";
         Topmost = settings.WidgetOnTop;
+        if (!NextGrip.IsDragging) ShowNextRows(settings.WidgetNextRows);
         if (!force && signature == _signature) return;
         _signature = signature;
 
@@ -385,6 +429,13 @@ public partial class DesktopWidget : Window, Celebrations.ICelebrationHost
         }
         var calendar = new MenuItem { Header = "Show calendar", IsCheckable = true, IsChecked = _service.Settings.WidgetShowCalendar };
         calendar.Click += (_, _) => CalendarButton_Click(calendar, new RoutedEventArgs());
+        var showNext = new MenuItem
+        {
+            Header = $"Show next {BillService.ComingUpDays} days",
+            IsCheckable = true,
+            IsChecked = _service.Settings.WidgetNextRows > 0,
+        };
+        showNext.Click += (_, _) => _service.UpdateSettings(s => s.WidgetNextRows = showNext.IsChecked ? AppSettings.DefaultWidgetNextRows : 0);
         var onTop = new MenuItem { Header = "Keep on top of other windows", IsCheckable = true, IsChecked = _service.Settings.WidgetOnTop };
         onTop.Click += (_, _) => _service.UpdateSettings(s => s.WidgetOnTop = onTop.IsChecked);
         var hide = new MenuItem { Header = "Hide widget" };
@@ -398,6 +449,7 @@ public partial class DesktopWidget : Window, Celebrations.ICelebrationHost
         menu.Items.Add(add);
         menu.Items.Add(new Separator());
         menu.Items.Add(size);
+        menu.Items.Add(showNext);
         menu.Items.Add(calendar);
         menu.Items.Add(onTop);
         menu.Items.Add(hide);
@@ -408,7 +460,7 @@ public partial class DesktopWidget : Window, Celebrations.ICelebrationHost
     {
         for (; node is not null && node != Frame; node = node is Visual ? VisualTreeHelper.GetParent(node) : LogicalTreeHelper.GetParent(node))
         {
-            if (node is ButtonBase or ScrollBar) return true;
+            if (node is ButtonBase or ScrollBar or Thumb) return true;
         }
         return false;
     }
