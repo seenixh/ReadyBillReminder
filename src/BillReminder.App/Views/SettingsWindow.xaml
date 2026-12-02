@@ -2,190 +2,341 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:c="clr-namespace:BillReminder.App.Controls"
-        Title="Settings" Width="580" Icon="/Assets/app.ico"
-        Style="{StaticResource DialogWindow}">
-    <DockPanel>
-        <!-- Save / Cancel stay visible; everything above scrolls on small screens. -->
-        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="26,10,26,20">
-            <Button Content="Cancel" Style="{StaticResource BaseButton}" IsCancel="True" MinWidth="90" Margin="0,0,10,0" />
-            <Button Content="Save" Style="{StaticResource PrimaryButton}" IsDefault="True" Click="Save_Click" MinWidth="100" />
-        </StackPanel>
-        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-    <StackPanel Margin="26,20,26,6">
-        <TextBlock Text="Settings" FontSize="22" FontWeight="SemiBold" Margin="0,0,0,14" />
+        Title="Settings" Width="780" Height="660" SizeToContent="Manual" Icon="/Assets/app.ico"
+        Style="{StaticResource DialogWindow}" PreviewKeyDown="Window_PreviewKeyDown">
+    <Window.Resources>
+        <Style x:Key="PageTitle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="20" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="0,0,0,4" />
+        </Style>
+        <Style x:Key="GroupTitle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{DynamicResource Accent}" />
+            <Setter Property="Margin" Value="0,14,0,8" />
+        </Style>
+        <!-- A hint under a check box, lined up with the check box's text. -->
+        <Style x:Key="OptionHint" TargetType="TextBlock" BasedOn="{StaticResource Hint}">
+            <Setter Property="Margin" Value="28,2,0,10" />
+        </Style>
+        <Style x:Key="RowLabel" TargetType="TextBlock">
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="0,0,12,8" />
+        </Style>
 
-        <TextBlock Text="Appearance" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource Accent}" Margin="0,0,0,8" />
-        <DockPanel Margin="0,0,0,4">
-            <TextBlock Text="Theme" Style="{StaticResource FieldLabel}" Width="200" />
-            <ComboBox x:Name="ThemeBox" FontSize="15" VerticalAlignment="Center" Width="200" HorizontalAlignment="Left"
-                      AutomationProperties.Name="Theme" SelectionChanged="ThemeBox_SelectionChanged" />
-        </DockPanel>
-        <TextBlock Style="{StaticResource Hint}" Margin="0,2,0,10" Text="Changes show right away. Cancel puts the old theme back." />
-        <CheckBox x:Name="WidgetBox" Content="Show a desktop widget with the bills that are due" Margin="0,0,0,4"
-                  Checked="WidgetBox_Changed" Unchecked="WidgetBox_Changed" />
-        <CheckBox x:Name="WidgetOnTopBox" Content="Keep the widget on top of other windows" Margin="28,2,0,4" />
-        <StackPanel Orientation="Horizontal" Margin="28,4,0,4">
-            <TextBlock Text="Widget size" VerticalAlignment="Center" Margin="0,0,10,0" />
-            <ComboBox x:Name="WidgetSizeBox" FontSize="15" VerticalAlignment="Center" Width="170" AutomationProperties.Name="Widget size">
-                <ComboBoxItem Content="Small" />
-                <ComboBoxItem Content="Medium (default)" />
-                <ComboBoxItem Content="Large" />
-                <ComboBoxItem Content="Extra large" />
-            </ComboBox>
-        </StackPanel>
-        <StackPanel Orientation="Horizontal" Margin="28,6,0,4">
-            <TextBlock Text="Upcoming bills to show" VerticalAlignment="Center" Margin="0,0,10,0" />
-            <c:NumberBox x:Name="WidgetUpcomingBox" Minimum="0" Maximum="10" AutomationName="Upcoming bills to show on the widget" />
-        </StackPanel>
-        <TextBlock Style="{StaticResource Hint}" Margin="28,0,0,14"
-                   Text="The widget lists this many of the next bills coming up under the ones that are due (0 hides them). Unless it's kept on top, it sits on the desktop behind your apps (Win+D shows it). Drag it to move it; double-click it to open Ready Bill Reminder." />
+        <!-- A page in the list on the left: an icon and a name; the open one is marked with an accent bar. -->
+        <Style x:Key="PageTab" TargetType="ListBoxItem">
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{StaticResource ButtonFocusVisual}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Grid Margin="0,0,0,2" Background="Transparent">
+                            <Border x:Name="Bd" CornerRadius="8" Background="Transparent" />
+                            <Border x:Name="Overlay" CornerRadius="8" Background="{DynamicResource HoverOverlay}" Opacity="0" />
+                            <Border x:Name="Bar" Width="3" Height="18" CornerRadius="1.5" HorizontalAlignment="Left"
+                                    Background="{DynamicResource Accent}" Visibility="Hidden" />
+                            <StackPanel Orientation="Horizontal" Margin="14,9,10,9">
+                                <TextBlock Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" FontFamily="{StaticResource IconFont}"
+                                           FontSize="16" FontWeight="Normal" VerticalAlignment="Center" Margin="0,1,12,0" />
+                                <ContentPresenter VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Overlay" Property="Opacity" Value="0.06" />
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource CardBg}" />
+                                <Setter TargetName="Bar" Property="Visibility" Value="Visible" />
+                                <Setter Property="FontWeight" Value="SemiBold" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
 
-        <TextBlock Text="When I mark a bill paid" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource Accent}" Margin="0,0,0,8" />
-        <CheckBox x:Name="AnimationBox" Content="Play an animation" Margin="0,0,0,4" />
-        <Grid Margin="28,6,0,4">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="*" />
-            </Grid.ColumnDefinitions>
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-            </Grid.RowDefinitions>
-            <TextBlock Text="Animation" VerticalAlignment="Center" Margin="0,0,10,0" />
-            <StackPanel Grid.Column="1" Orientation="Horizontal">
-                <ComboBox x:Name="AnimationKindBox" FontSize="15" VerticalAlignment="Center" Width="300" AutomationProperties.Name="Paid animation" />
-                <Button Content="Preview" Style="{StaticResource BaseButton}" Click="PreviewAnimation_Click" Margin="10,0,0,0"
-                        ToolTip="Play it now, with the speed, place and sound chosen here" AutomationProperties.Name="Preview animation" />
-            </StackPanel>
-            <TextBlock Grid.Row="1" Text="Speed" VerticalAlignment="Center" Margin="0,8,10,0" />
-            <ComboBox Grid.Row="1" Grid.Column="1" x:Name="AnimationSpeedBox" FontSize="15" Width="160" Margin="0,8,0,0"
-                      HorizontalAlignment="Left" AutomationProperties.Name="Animation speed">
-                <ComboBoxItem Content="Normal" />
-                <ComboBoxItem Content="Fast" />
-                <ComboBoxItem Content="Faster" />
-            </ComboBox>
-            <TextBlock Grid.Row="2" Text="Where" VerticalAlignment="Center" Margin="0,8,10,0" />
-            <ComboBox Grid.Row="2" Grid.Column="1" x:Name="AnimationPlaceBox" FontSize="15" Width="300" Margin="0,8,0,0"
-                      HorizontalAlignment="Left" AutomationProperties.Name="Where the animation plays">
-                <ComboBoxItem Content="Full screen" />
-                <ComboBoxItem Content="Only inside the app or widget" />
-            </ComboBox>
-        </Grid>
-        <CheckBox x:Name="SoundBox" Content="Play a sound with it" Margin="28,8,0,4" />
-        <TextBlock Style="{StaticResource Hint}" Margin="28,0,0,14"
-                   Text="Try any of them with Preview before you turn it on. “Only inside” plays it just in the window where you marked the bill paid: the app, the widget or the reminder pop-up (Preview shows it in this window). Clicks go straight through it, and each animation has its own sound." />
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="210" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
 
-        <TextBlock Text="Reminders" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource Accent}" Margin="0,0,0,8" />
-        <Grid Margin="0,0,0,6">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="200" />
-                <ColumnDefinition Width="*" />
-            </Grid.ColumnDefinitions>
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-            </Grid.RowDefinitions>
-            <TextBlock Text="Default reminder time" Style="{StaticResource FieldLabel}" Margin="0,0,12,10" />
-            <ComboBox FontSize="15" VerticalAlignment="Center" Grid.Column="1" x:Name="TimeBox" Width="130" HorizontalAlignment="Left" IsEditable="True" Margin="0,0,0,10"
-                      AutomationProperties.Name="Default reminder time" />
-            <TextBlock Grid.Row="1" Text="Default days before" Style="{StaticResource FieldLabel}" />
-            <c:NumberBox Grid.Row="1" Grid.Column="1" x:Name="DaysBox" Minimum="0" Maximum="365" HorizontalAlignment="Left"
-                         AutomationName="Default days before" />
-        </Grid>
-        <TextBlock Style="{StaticResource Hint}" Margin="0,2,0,10"
-                   Text="Used for new bills, and for any bill that doesn't have its own reminder time." />
-
-        <CheckBox x:Name="RepeatBox" Margin="0,4,0,0">
-            <TextBlock TextWrapping="Wrap">Remind me again every day until the bill is marked paid</TextBlock>
-        </CheckBox>
-        <TextBlock Style="{StaticResource Hint}" Margin="28,2,0,8"
-                   Text="When off, you're reminded when the reminder starts and once more on the due date." />
-
-        <CheckBox x:Name="PopupBox" Margin="0,4,0,0">
-            <TextBlock TextWrapping="Wrap">Also show a pop-up that stays on screen until I close it</TextBlock>
-        </CheckBox>
-        <TextBlock Style="{StaticResource Hint}" Margin="28,2,0,8"
-                   Text="Recommended: Windows notifications can be hidden by Do Not Disturb or Focus; the pop-up can't." />
-
-        <TextBlock Text="Running in the background" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource Accent}" Margin="0,12,0,8" />
-        <CheckBox x:Name="StartupBox" Content="Start Ready Bill Reminder when I sign in to Windows" Margin="0,0,0,4" />
-        <TextBlock x:Name="StartupHint" Style="{StaticResource Hint}" Margin="28,0,0,8" />
-        <CheckBox x:Name="CloseToTrayBox" Margin="0,4,0,0">
-            <TextBlock TextWrapping="Wrap">Keep running in the system tray when I close the window</TextBlock>
-        </CheckBox>
-        <TextBlock Style="{StaticResource Hint}" Margin="28,2,0,8"
-                   Text="Reminders only work while Ready Bill Reminder is running. Minimizing always sends it to the tray." />
-
-        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-            <Button Content="Send a test reminder" Style="{StaticResource BaseButton}" Click="TestReminder_Click" Margin="0,0,10,0" />
-            <Button Content="Taskbar settings" Style="{StaticResource BaseButton}" Click="TaskbarSettings_Click" Margin="0,0,10,0"
-                    ToolTip="Turn on Ready Bill Reminder under “Other system tray icons” so the glowing icon is always visible" />
-            <Button Content="Open data folder" Style="{StaticResource BaseButton}" Click="OpenDataFolder_Click" />
-        </StackPanel>
-        <TextBox x:Name="DataPathBox" IsReadOnly="True" FontSize="13" TextWrapping="Wrap" Margin="0,10,0,0" BorderThickness="0" Background="Transparent"
-                 Foreground="{DynamicResource TextSecondary}" AutomationProperties.Name="Data file location" />
-
-        <TextBlock Text="Backup &amp; export" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource Accent}" Margin="0,18,0,8" />
-        <CheckBox x:Name="BackupBox" Content="Back up my data automatically every day" Margin="0,0,0,4" />
-        <Grid x:Name="BackupOptions" Margin="28,6,0,0">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="70" />
-                <ColumnDefinition Width="*" />
-            </Grid.ColumnDefinitions>
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-            </Grid.RowDefinitions>
-            <TextBlock Text="Folder" VerticalAlignment="Center" Margin="0,0,0,8" />
-            <DockPanel Grid.Column="1" Margin="0,0,0,8">
-                <Button DockPanel.Dock="Right" Content="Choose…" Style="{StaticResource BaseButton}" Click="ChooseBackupFolder_Click"
-                        Margin="8,0,0,0" AutomationProperties.Name="Choose backup folder" />
-                <TextBox x:Name="BackupFolderBox" IsReadOnly="True" FontSize="13" TextWrapping="Wrap" VerticalContentAlignment="Center"
-                         AutomationProperties.Name="Backup folder" />
+        <!-- The pages. Their order here matches the pages on the right (see Pages in the code). -->
+        <Border Background="{DynamicResource WindowBg}" BorderBrush="{DynamicResource CardBorder}" BorderThickness="0,0,1,0">
+            <DockPanel Margin="10,18,10,12">
+                <TextBlock DockPanel.Dock="Top" Text="Settings" FontSize="22" FontWeight="SemiBold" Margin="14,0,0,14" />
+                <ListBox x:Name="PageList" Background="Transparent" BorderThickness="0" Padding="0"
+                         ItemContainerStyle="{StaticResource PageTab}" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                         AutomationProperties.Name="Settings pages" SelectionChanged="PageList_SelectionChanged">
+                    <ListBoxItem Content="General" Tag="&#xE713;" />
+                    <ListBoxItem Content="Reminders" Tag="&#xEA8F;" />
+                    <ListBoxItem Content="Desktop widget" Tag="&#xE7F4;" />
+                    <ListBoxItem Content="Paid animation" Tag="&#xE76E;" />
+                    <ListBoxItem Content="Backup &amp; data" Tag="&#xE74E;" />
+                    <ListBoxItem Content="About &amp; updates" Tag="&#xE946;" />
+                </ListBox>
             </DockPanel>
-            <TextBlock Grid.Row="1" Text="Time" VerticalAlignment="Center" Margin="0,0,0,8" />
-            <ComboBox Grid.Row="1" Grid.Column="1" x:Name="BackupTimeBox" FontSize="15" Width="130" HorizontalAlignment="Left"
-                      IsEditable="True" Margin="0,0,0,8" AutomationProperties.Name="Backup time" />
-            <TextBlock Grid.Row="2" Text="Keep" VerticalAlignment="Center" />
-            <StackPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal">
-                <c:NumberBox x:Name="BackupKeepBox" Minimum="1" Maximum="365" AutomationName="Backups to keep" />
-                <TextBlock Text="newest backups (older ones are deleted)" VerticalAlignment="Center" Margin="10,0,0,0" />
-            </StackPanel>
-        </Grid>
-        <TextBlock x:Name="BackupStatusText" Style="{StaticResource Hint}" Margin="28,8,0,0" />
-        <TextBlock Style="{StaticResource Hint}" Margin="28,2,0,8"
-                   Text="If the PC is off or asleep at that time, the backup is made as soon as it's back. Pick a folder on another drive, or a synced folder like OneDrive, so your backups are safe even if this PC isn't." />
+        </Border>
 
-        <WrapPanel Margin="0,6,0,0">
-            <Button x:Name="BackupNowButton" Content="Back up now" Style="{StaticResource BaseButton}" Click="BackupNow_Click" Margin="0,0,10,6" />
-            <Button Content="Export data…" Style="{StaticResource BaseButton}" Click="Export_Click" Margin="0,0,10,6" />
-            <Button Content="Restore from file…" Style="{StaticResource BaseButton}" Click="Restore_Click" Margin="0,0,0,6" />
-        </WrapPanel>
-        <TextBlock x:Name="TransferStatusText" Style="{StaticResource Hint}" Margin="0,2,0,0" Visibility="Collapsed" />
-        <TextBlock Style="{StaticResource Hint}" Margin="0,2,0,8"
-                   Text="Export saves everything (bills, payment history and settings) to one file. Restore loads an export or a backup in place of what's in the app now; your current data is saved as a copy first." />
+        <DockPanel Grid.Column="1">
+            <!-- Save / Cancel stay put; a problem that stops Save is shown next to them, whichever page is open. -->
+            <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource CardBorder}" BorderThickness="0,1,0,0">
+                <DockPanel Margin="28,12,24,16">
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button Content="Cancel" Style="{StaticResource BaseButton}" IsCancel="True" MinWidth="90" Margin="0,0,10,0" />
+                        <Button Content="Save" Style="{StaticResource PrimaryButton}" IsDefault="True" Click="Save_Click" MinWidth="100" />
+                    </StackPanel>
+                    <TextBlock x:Name="ErrorText" Foreground="{DynamicResource OverdueFg}" FontWeight="SemiBold" TextWrapping="Wrap"
+                               VerticalAlignment="Center" Margin="0,0,16,0" Visibility="Collapsed" />
+                </DockPanel>
+            </Border>
 
-        <TextBlock Text="About &amp; updates" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource Accent}" Margin="0,18,0,8" />
-        <TextBlock x:Name="VersionText" FontSize="15" FontWeight="SemiBold" />
-        <TextBlock Margin="0,4,0,0" FontSize="14">
-            <Run Text="GitHub:" Foreground="{DynamicResource TextSecondary}" />
-            <Hyperlink x:Name="RepoLink" Click="RepoLink_Click" Foreground="{DynamicResource Accent}">
-                <Run x:Name="RepoLinkText" />
-            </Hyperlink>
-        </TextBlock>
-        <CheckBox x:Name="AutoUpdateBox" Content="Check for updates automatically (about once a day)" Margin="0,10,0,6" />
-        <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
-            <Button x:Name="CheckUpdatesButton" Content="Check for updates" Style="{StaticResource BaseButton}" Click="CheckUpdates_Click" />
-            <Button x:Name="InstallUpdateButton" Content="Install update" Style="{StaticResource PrimaryButton}" Click="InstallUpdate_Click"
-                    Margin="10,0,0,0" Visibility="Collapsed" />
-        </StackPanel>
-        <TextBlock x:Name="UpdateStatusText" Style="{StaticResource Hint}" Margin="0,6,0,0" />
+            <ScrollViewer x:Name="PageScroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                <Grid Margin="28,20,24,12">
 
-        <TextBlock x:Name="ErrorText" Foreground="{DynamicResource OverdueFg}" FontWeight="SemiBold" TextWrapping="Wrap"
-                   Margin="0,8,0,0" Visibility="Collapsed" />
-    </StackPanel>
-        </ScrollViewer>
-    </DockPanel>
+                    <!-- ===== General ===== -->
+                    <StackPanel x:Name="GeneralPage">
+                        <TextBlock Text="General" Style="{StaticResource PageTitle}" />
+
+                        <TextBlock Text="Appearance" Style="{StaticResource GroupTitle}" />
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="Theme" Style="{StaticResource RowLabel}" Margin="0,0,12,0" />
+                            <ComboBox x:Name="ThemeBox" FontSize="15" Width="200" AutomationProperties.Name="Theme"
+                                      SelectionChanged="ThemeBox_SelectionChanged" />
+                        </StackPanel>
+                        <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,0" Text="Changes show right away. Cancel puts the old theme back." />
+
+                        <TextBlock Text="Start-up and the tray" Style="{StaticResource GroupTitle}" Margin="0,22,0,8" />
+                        <CheckBox x:Name="StartupBox" Content="Start Ready Bill Reminder when I sign in to Windows" />
+                        <TextBlock x:Name="StartupHint" Style="{StaticResource OptionHint}" />
+                        <CheckBox x:Name="CloseToTrayBox" Content="Keep running in the system tray when I close the window" />
+                        <TextBlock Style="{StaticResource OptionHint}"
+                                   Text="Reminders only work while Ready Bill Reminder is running. Minimizing always sends it to the tray." />
+                        <DockPanel Margin="0,6,0,0">
+                            <Button DockPanel.Dock="Left" Content="Taskbar settings" Style="{StaticResource BaseButton}" Click="TaskbarSettings_Click"
+                                    VerticalAlignment="Center" />
+                            <TextBlock Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="14,0,0,0"
+                                       Text="Windows 11 hides new tray icons. Turn on Ready Bill Reminder under “Other system tray icons” so its glow is always in sight." />
+                        </DockPanel>
+                    </StackPanel>
+
+                    <!-- ===== Reminders ===== -->
+                    <StackPanel x:Name="RemindersPage" Visibility="Collapsed">
+                        <TextBlock Text="Reminders" Style="{StaticResource PageTitle}" />
+
+                        <TextBlock Text="When to remind me" Style="{StaticResource GroupTitle}" />
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <TextBlock Text="Default reminder time" Style="{StaticResource RowLabel}" />
+                            <ComboBox Grid.Column="1" x:Name="TimeBox" FontSize="15" Width="130" HorizontalAlignment="Left" IsEditable="True"
+                                      Margin="0,0,0,8" AutomationProperties.Name="Default reminder time" />
+                            <TextBlock Grid.Row="1" Text="Default days before" Style="{StaticResource RowLabel}" Margin="0,0,12,0" />
+                            <c:NumberBox Grid.Row="1" Grid.Column="1" x:Name="DaysBox" Minimum="0" Maximum="365" HorizontalAlignment="Left"
+                                         AutomationName="Default days before" />
+                        </Grid>
+                        <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,0"
+                                   Text="Used for new bills, and for any bill that doesn't have its own reminder time." />
+
+                        <TextBlock Text="How to remind me" Style="{StaticResource GroupTitle}" Margin="0,22,0,8" />
+                        <CheckBox x:Name="RepeatBox" Content="Remind me again every day until the bill is marked paid" />
+                        <TextBlock Style="{StaticResource OptionHint}"
+                                   Text="When off, you're reminded when the reminder starts and once more on the due date." />
+                        <CheckBox x:Name="PopupBox" Content="Also show a pop-up that stays on screen until I close it" />
+                        <TextBlock Style="{StaticResource OptionHint}"
+                                   Text="Recommended: Windows notifications can be hidden by Do Not Disturb or Focus; the pop-up can't." />
+                        <DockPanel Margin="0,6,0,0">
+                            <Button DockPanel.Dock="Left" Content="Send a test reminder" Style="{StaticResource BaseButton}" Click="TestReminder_Click"
+                                    VerticalAlignment="Center" />
+                            <TextBlock Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="14,0,0,0"
+                                       Text="Shows a sample reminder now, just like a real one." />
+                        </DockPanel>
+                    </StackPanel>
+
+                    <!-- ===== Desktop widget ===== -->
+                    <StackPanel x:Name="WidgetPage" Visibility="Collapsed">
+                        <TextBlock Text="Desktop widget" Style="{StaticResource PageTitle}" />
+                        <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,14"
+                                   Text="A small card on your desktop with the bills that are due, each with a Pay button." />
+
+                        <CheckBox x:Name="WidgetBox" Content="Show the desktop widget" FontWeight="SemiBold"
+                                  Checked="WidgetBox_Changed" Unchecked="WidgetBox_Changed" />
+                        <Grid Margin="28,12,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <TextBlock Text="Size" Style="{StaticResource RowLabel}" />
+                            <ComboBox Grid.Column="1" x:Name="WidgetSizeBox" FontSize="15" Width="180" HorizontalAlignment="Left" Margin="0,0,0,8"
+                                      AutomationProperties.Name="Widget size">
+                                <ComboBoxItem Content="Small" />
+                                <ComboBoxItem Content="Medium (default)" />
+                                <ComboBoxItem Content="Large" />
+                                <ComboBoxItem Content="Extra large" />
+                            </ComboBox>
+                            <TextBlock Grid.Row="1" Text="Next bills to show" Style="{StaticResource RowLabel}" Margin="0,0,12,0" />
+                            <c:NumberBox Grid.Row="1" Grid.Column="1" x:Name="WidgetUpcomingBox" Minimum="0" Maximum="10" HorizontalAlignment="Left"
+                                         AutomationName="Next bills to show on the widget" />
+                            <TextBlock Grid.Row="2" Grid.Column="1" Style="{StaticResource Hint}" Margin="0,4,0,0"
+                                       Text="How many of the bills coming up after the due ones are listed under “Next:” (0 hides them)." />
+                        </Grid>
+                        <CheckBox x:Name="WidgetOnTopBox" Content="Keep the widget on top of other windows" Margin="28,12,0,0" />
+                        <TextBlock Style="{StaticResource OptionHint}" Margin="56,2,0,0"
+                                   Text="When off, it sits on the desktop behind your apps (Win+D shows it)." />
+
+                        <TextBlock Text="On the widget itself" Style="{StaticResource GroupTitle}" Margin="0,22,0,8" />
+                        <TextBlock Style="{StaticResource Hint}"
+                                   Text="Drag it to move it and double-click it to open Ready Bill Reminder. Its pin button keeps it on top, and its ⋯ menu changes the size and the number of next bills too." />
+                    </StackPanel>
+
+                    <!-- ===== Paid animation ===== -->
+                    <StackPanel x:Name="AnimationPage" Visibility="Collapsed">
+                        <TextBlock Text="Paid animation" Style="{StaticResource PageTitle}" />
+                        <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,14"
+                                   Text="A short celebration each time you mark a bill paid. Clicks go straight through it." />
+
+                        <CheckBox x:Name="AnimationBox" Content="Play an animation when I mark a bill paid" FontWeight="SemiBold" />
+                        <Grid Margin="28,12,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <TextBlock Text="Animation" Style="{StaticResource RowLabel}" />
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="0,0,0,8">
+                                <ComboBox x:Name="AnimationKindBox" FontSize="15" Width="230" AutomationProperties.Name="Paid animation" />
+                                <Button Style="{StaticResource BaseButton}" Click="PreviewAnimation_Click" Margin="10,0,0,0"
+                                        ToolTip="Play it now, with the speed, place and sound chosen here" AutomationProperties.Name="Preview animation">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="&#xE768;" FontFamily="{StaticResource IconFont}" FontSize="12" VerticalAlignment="Center" Margin="0,1,8,0" />
+                                        <TextBlock Text="Preview" />
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
+                            <TextBlock Grid.Row="1" Text="Speed" Style="{StaticResource RowLabel}" />
+                            <ComboBox Grid.Row="1" Grid.Column="1" x:Name="AnimationSpeedBox" FontSize="15" Width="160" Margin="0,0,0,8"
+                                      HorizontalAlignment="Left" AutomationProperties.Name="Animation speed">
+                                <ComboBoxItem Content="Normal" />
+                                <ComboBoxItem Content="Fast" />
+                                <ComboBoxItem Content="Faster" />
+                            </ComboBox>
+                            <TextBlock Grid.Row="2" Text="Where" Style="{StaticResource RowLabel}" Margin="0,0,12,0" />
+                            <ComboBox Grid.Row="2" Grid.Column="1" x:Name="AnimationPlaceBox" FontSize="15" Width="290"
+                                      HorizontalAlignment="Left" AutomationProperties.Name="Where the animation plays">
+                                <ComboBoxItem Content="Full screen" />
+                                <ComboBoxItem Content="Only inside the app or widget" />
+                            </ComboBox>
+                        </Grid>
+                        <CheckBox x:Name="SoundBox" Content="Play a sound with it" Margin="28,14,0,0" />
+                        <TextBlock Style="{StaticResource OptionHint}" Margin="56,2,0,0"
+                                   Text="Each animation has its own sound, timed to what's on screen." />
+
+                        <TextBlock Style="{StaticResource Hint}" Margin="0,22,0,0"
+                                   Text="Try any of them with Preview before you turn it on. “Only inside” plays it just in the window where you marked the bill paid: the app, the widget or the reminder pop-up (Preview shows it in this window)." />
+                    </StackPanel>
+
+                    <!-- ===== Backup & data ===== -->
+                    <StackPanel x:Name="BackupPage" Visibility="Collapsed">
+                        <TextBlock Text="Backup &amp; data" Style="{StaticResource PageTitle}" />
+
+                        <TextBlock Text="Automatic backup" Style="{StaticResource GroupTitle}" />
+                        <CheckBox x:Name="BackupBox" Content="Back up my data automatically every day" />
+                        <Grid x:Name="BackupOptions" Margin="28,10,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <TextBlock Text="Folder" Style="{StaticResource RowLabel}" />
+                            <DockPanel Grid.Column="1" Margin="0,0,0,8">
+                                <Button DockPanel.Dock="Right" Content="Choose…" Style="{StaticResource BaseButton}" Click="ChooseBackupFolder_Click"
+                                        Margin="8,0,0,0" AutomationProperties.Name="Choose backup folder" />
+                                <TextBox x:Name="BackupFolderBox" IsReadOnly="True" FontSize="13" TextWrapping="Wrap" VerticalContentAlignment="Center"
+                                         AutomationProperties.Name="Backup folder" />
+                            </DockPanel>
+                            <TextBlock Grid.Row="1" Text="Time" Style="{StaticResource RowLabel}" />
+                            <ComboBox Grid.Row="1" Grid.Column="1" x:Name="BackupTimeBox" FontSize="15" Width="130" HorizontalAlignment="Left"
+                                      IsEditable="True" Margin="0,0,0,8" AutomationProperties.Name="Backup time" />
+                            <TextBlock Grid.Row="2" Text="Keep" Style="{StaticResource RowLabel}" Margin="0,0,12,0" />
+                            <DockPanel Grid.Row="2" Grid.Column="1">
+                                <c:NumberBox x:Name="BackupKeepBox" Minimum="1" Maximum="365" AutomationName="Backups to keep" />
+                                <TextBlock Text="newest backups (older ones are deleted)" TextWrapping="Wrap" VerticalAlignment="Center" Margin="10,0,0,0" />
+                            </DockPanel>
+                        </Grid>
+                        <TextBlock x:Name="BackupStatusText" Style="{StaticResource Hint}" Margin="28,10,0,0" />
+                        <TextBlock Style="{StaticResource Hint}" Margin="28,4,0,0"
+                                   Text="Pick another drive or a synced folder like OneDrive. A backup missed while the PC was off is made as soon as it's back." />
+
+                        <TextBlock Text="Back up, export or restore now" Style="{StaticResource GroupTitle}" Margin="0,22,0,8" />
+                        <WrapPanel>
+                            <Button x:Name="BackupNowButton" Content="Back up now" Style="{StaticResource BaseButton}" Click="BackupNow_Click" Margin="0,0,10,6" />
+                            <Button Content="Export data…" Style="{StaticResource BaseButton}" Click="Export_Click" Margin="0,0,10,6" />
+                            <Button Content="Restore from file…" Style="{StaticResource BaseButton}" Click="Restore_Click" Margin="0,0,0,6" />
+                        </WrapPanel>
+                        <TextBlock x:Name="TransferStatusText" Style="{StaticResource Hint}" Margin="0,2,0,4" Visibility="Collapsed" />
+                        <TextBlock Style="{StaticResource Hint}" Margin="0,2,0,0"
+                                   Text="Export saves your bills, payment history and settings in one file. Restore loads an export or a backup in place of what's in the app; your current data is saved as a copy first." />
+
+                        <TextBlock Text="Where your data is kept" Style="{StaticResource GroupTitle}" Margin="0,22,0,8" />
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Content="Open data folder" Style="{StaticResource BaseButton}" Click="OpenDataFolder_Click"
+                                    VerticalAlignment="Center" Margin="10,0,0,0" />
+                            <TextBox x:Name="DataPathBox" IsReadOnly="True" FontSize="13" TextWrapping="Wrap" BorderThickness="0" Background="Transparent"
+                                     VerticalAlignment="Center" Padding="0" Foreground="{DynamicResource TextSecondary}"
+                                     AutomationProperties.Name="Data file location" />
+                        </DockPanel>
+                    </StackPanel>
+
+                    <!-- ===== About & updates ===== -->
+                    <StackPanel x:Name="AboutPage" Visibility="Collapsed">
+                        <TextBlock Text="About &amp; updates" Style="{StaticResource PageTitle}" />
+
+                        <TextBlock x:Name="VersionText" FontSize="15" FontWeight="SemiBold" Margin="0,14,0,0" />
+                        <TextBlock Margin="0,4,0,0" FontSize="14">
+                            <Run Text="GitHub:" Foreground="{DynamicResource TextSecondary}" />
+                            <Hyperlink x:Name="RepoLink" Click="RepoLink_Click" Foreground="{DynamicResource Accent}">
+                                <Run x:Name="RepoLinkText" />
+                            </Hyperlink>
+                        </TextBlock>
+
+                        <TextBlock Text="Updates" Style="{StaticResource GroupTitle}" Margin="0,22,0,8" />
+                        <CheckBox x:Name="AutoUpdateBox" Content="Check for updates automatically (about once a day)" />
+                        <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                            <Button x:Name="CheckUpdatesButton" Content="Check for updates" Style="{StaticResource BaseButton}" Click="CheckUpdates_Click" />
+                            <Button x:Name="InstallUpdateButton" Content="Install update" Style="{StaticResource PrimaryButton}" Click="InstallUpdate_Click"
+                                    Margin="10,0,0,0" Visibility="Collapsed" />
+                        </StackPanel>
+                        <TextBlock x:Name="UpdateStatusText" Style="{StaticResource Hint}" Margin="0,8,0,0" />
+                        <TextBlock Style="{StaticResource Hint}" Margin="0,12,0,0"
+                                   Text="Updates come from the project's GitHub releases. The check is an anonymous request; nothing about you or your bills is sent, and your bills and settings are kept when updating." />
+                    </StackPanel>
+                </Grid>
+            </ScrollViewer>
+        </DockPanel>
+    </Grid>
 </Window>

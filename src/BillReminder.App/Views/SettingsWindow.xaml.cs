@@ -1,5 +1,7 @@
 using System.Diagnostics;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
 using BillReminder.App.Celebrations;
 using BillReminder.App.Services;
 using BillReminder.Core;
@@ -17,6 +19,8 @@ public partial class SettingsWindow : Window
     {
         _service = service;
         InitializeComponent();
+        _pages = [GeneralPage, RemindersPage, WidgetPage, AnimationPage, BackupPage, AboutPage];
+        PageList.SelectedIndex = 0;
 
         var s = service.Settings;
         _originalTheme = s.Theme;
@@ -75,7 +79,7 @@ public partial class SettingsWindow : Window
             : "Not checked yet.";
         if (App.Instance.Updates.Available is { } available) ShowAvailable(available);
 
-        // Don't grow taller than the screen; the settings scroll instead.
+        // Don't grow taller than the screen; the page scrolls instead.
         MaxHeight = SystemParameters.WorkArea.Height - 40;
 
         if (App.Instance.IsCustomDataDirectory)
@@ -98,23 +102,20 @@ public partial class SettingsWindow : Window
     {
         if (!BillText.TryParseTime(TimeBox.Text, out var time))
         {
-            ErrorText.Text = "Please enter a default reminder time like 9:00 AM.";
-            ErrorText.Visibility = Visibility.Visible;
-            TimeBox.Focus();
+            ShowError("Please enter a default reminder time like 9:00 AM.", RemindersPage, TimeBox);
             return;
         }
 
         if (!BillText.TryParseTime(BackupTimeBox.Text, out var backupTime))
         {
-            ShowError("Please enter a backup time like 8:00 PM.");
-            BackupTimeBox.Focus();
+            ShowError("Please enter a backup time like 8:00 PM.", BackupPage, BackupTimeBox);
             return;
         }
 
         bool backupOn = BackupBox.IsChecked == true;
         if (backupOn && _backupFolder is null)
         {
-            ShowError("Please choose a folder for the automatic backups.");
+            ShowError("Please choose a folder for the automatic backups.", BackupPage);
             return;
         }
 
@@ -167,11 +168,53 @@ public partial class SettingsWindow : Window
         DialogResult = true;
     }
 
-    private void ShowError(string message)
+    /// <summary>Shows why Save didn't work (next to the Save button), on the page with the setting to fix.</summary>
+    private void ShowError(string message, StackPanel page, Control? field = null)
     {
+        ShowPage(page);
         ErrorText.Text = message;
         ErrorText.Visibility = Visibility.Visible;
-        ErrorText.BringIntoView();
+        if (field is null) return;
+        UpdateLayout(); // the page was just shown; lay it out so the field can take focus
+        field.Focus();
+        field.BringIntoView();
+    }
+
+    // ----- Pages -----
+
+    // In the same order as the list of pages on the left.
+    private readonly StackPanel[] _pages;
+
+    private void ShowPage(StackPanel page) => PageList.SelectedIndex = Array.IndexOf(_pages, page);
+
+    private void PageList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_pages is null) return; // still loading
+        if (PageList.SelectedIndex < 0)
+        {
+            // Keep one page open: Ctrl+click on the open page would otherwise unselect it.
+            PageList.SelectedItem = e.RemovedItems.Count > 0 ? e.RemovedItems[0] : PageList.Items[0];
+            return;
+        }
+        for (int i = 0; i < _pages.Length; i++)
+            _pages[i].Visibility = i == PageList.SelectedIndex ? Visibility.Visible : Visibility.Collapsed;
+        PageScroller.ScrollToTop();
+    }
+
+    /// <summary>Ctrl+Tab and Ctrl+Page Down go to the next page; with Shift, or Ctrl+Page Up, to the previous one.</summary>
+    private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if ((Keyboard.Modifiers & ModifierKeys.Control) == 0) return;
+        int step = e.Key switch
+        {
+            Key.Tab => (Keyboard.Modifiers & ModifierKeys.Shift) != 0 ? -1 : 1,
+            Key.PageDown => 1,
+            Key.PageUp => -1,
+            _ => 0,
+        };
+        if (step == 0) return;
+        PageList.SelectedIndex = (PageList.SelectedIndex + step + _pages.Length) % _pages.Length;
+        e.Handled = true;
     }
 
     // ----- Paid animation -----
@@ -236,7 +279,7 @@ public partial class SettingsWindow : Window
 
         BackupStatusText.Text = text;
         if (failed) BackupStatusText.Foreground = Palette.Get("OverdueFg");
-        else BackupStatusText.ClearValue(System.Windows.Controls.TextBlock.ForegroundProperty);
+        else BackupStatusText.ClearValue(TextBlock.ForegroundProperty);
     }
 
     private void ShowTransferStatus(string text, bool error = false)
@@ -244,7 +287,7 @@ public partial class SettingsWindow : Window
         TransferStatusText.Text = text;
         TransferStatusText.Visibility = Visibility.Visible;
         if (error) TransferStatusText.Foreground = Palette.Get("OverdueFg");
-        else TransferStatusText.ClearValue(System.Windows.Controls.TextBlock.ForegroundProperty);
+        else TransferStatusText.ClearValue(TextBlock.ForegroundProperty);
     }
 
     private void ChooseBackupFolder_Click(object sender, RoutedEventArgs e)
@@ -375,7 +418,7 @@ public partial class SettingsWindow : Window
     private AppTheme SelectedTheme =>
         ThemeBox.SelectedIndex >= 0 ? ThemePalettes.All[ThemeBox.SelectedIndex].Theme : _originalTheme;
 
-    private void ThemeBox_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    private void ThemeBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_loading) return;
         ThemeManager.Apply(SelectedTheme); // live preview
