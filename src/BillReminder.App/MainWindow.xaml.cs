@@ -102,7 +102,7 @@ public partial class MainWindow : Window
         foreach (var bill in due) DueNow.Add(BillRowVm.Create(bill, settings, now));
         NothingDuePanel.Visibility = due.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
 
-        decimal total = due.Sum(b => b.Amount ?? 0);
+        decimal total = due.Sum(b => b.AmountToPay ?? 0);
         DueSummary.Text = due.Count == 0 ? "" :
             (due.Count == 1 ? "1 bill" : $"{due.Count} bills") + (total > 0 ? " · " + BillText.Amount(total) : "");
 

@@ -44,31 +44,62 @@
                 </StackPanel>
 
                 <ScrollViewer MaxHeight="330" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                    <ItemsControl ItemsSource="{Binding Items}" Margin="0,0,6,0" Focusable="False"
+                    <ItemsControl ItemsSource="{Binding Items}" Margin="0,0,6,0" Focusable="False" Grid.IsSharedSizeScope="True"
                                   AutomationProperties.Name="Bills due">
                         <ItemsControl.ItemTemplate>
+                            <!--
+                                Each bill: "Pay", then its amount due. Pointing at the bill shows "Due" if there's no
+                                amount yet; clicking "Due" (or the amount) turns it into a box to type the amount in.
+                                The amounts share one column, so the "Pay" buttons line up.
+                            -->
                             <DataTemplate>
-                                <Border Background="{Binding StatusBackground}" CornerRadius="8" Padding="10,6,6,6" Margin="0,0,0,5"
-                                        ToolTip="{Binding ToolTip}">
+                                <Border Background="{Binding Row.StatusBackground}" CornerRadius="8" Padding="10,6,6,6" Margin="0,0,0,5"
+                                        ToolTip="{Binding Row.ToolTip}" MouseEnter="Card_MouseEnter" MouseLeave="Card_MouseLeave">
                                     <Grid>
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="Auto" />
-                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" SharedSizeGroup="AmountDue" />
                                         </Grid.ColumnDefinitions>
                                         <StackPanel VerticalAlignment="Center">
-                                            <TextBlock Text="{Binding Name}" FontSize="14.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding Row.Name}" FontSize="14.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                                             <TextBlock FontSize="12.5" TextTrimming="CharacterEllipsis">
-                                                <Run Text="{Binding DueText, Mode=OneWay}" Foreground="{Binding StatusForeground}" FontWeight="SemiBold" />
-                                                <Run Text="{Binding CompactDateSuffix, Mode=OneWay}" Foreground="{DynamicResource TextSecondary}" />
+                                                <Run Text="{Binding Row.DueText, Mode=OneWay}" Foreground="{Binding Row.StatusForeground}" FontWeight="SemiBold" />
+                                                <Run Text="{Binding Row.CompactDateSuffix, Mode=OneWay}" Foreground="{DynamicResource TextSecondary}" />
                                             </TextBlock>
                                         </StackPanel>
-                                        <TextBlock Grid.Column="1" Text="{Binding AmountText}" FontSize="14" FontWeight="SemiBold"
-                                                   VerticalAlignment="Center" Margin="6,0,6,0" />
-                                        <Button Grid.Column="2" Style="{StaticResource DueButton}" FontSize="13"
-                                                Padding="8,1,8,5" MinHeight="0" VerticalAlignment="Center" Click="Paid_Click"
-                                                Foreground="{Binding StatusForeground}"
-                                                AutomationProperties.Name="{Binding Name, StringFormat='Mark {0} paid'}" />
+                                        <Button x:Name="PayButton" Grid.Column="1" Style="{StaticResource WidgetRowButton}" Content="Pay"
+                                                Margin="6,0,0,0" VerticalAlignment="Center" Click="Paid_Click"
+                                                Foreground="{Binding Row.StatusForeground}" BorderBrush="{Binding Row.StatusForeground}"
+                                                ToolTip="Mark this bill paid"
+                                                AutomationProperties.Name="{Binding Row.Name, StringFormat='Mark {0} paid'}" />
+                                        <Button Grid.Column="2" Style="{StaticResource WidgetRowButton}" Content="{Binding SlotText}"
+                                                Margin="5,0,0,0" VerticalAlignment="Center" HorizontalAlignment="Right" Click="AmountDue_Click"
+                                                Foreground="{Binding Row.StatusForeground}" BorderBrush="{Binding SlotBorder}"
+                                                ToolTip="{Binding SlotToolTip}"
+                                                Visibility="{Binding ShowSlot, Converter={StaticResource BoolToVis}}"
+                                                AutomationProperties.Name="{Binding Row.Name, StringFormat='Amount due for {0}'}" />
+                                        <TextBox Grid.Column="2" Width="96" MaxLength="16" Margin="5,0,0,0" VerticalAlignment="Center"
+                                                 Height="{Binding ActualHeight, ElementName=PayButton}"
+                                                 Text="{Binding EditText, UpdateSourceTrigger=PropertyChanged}"
+                                                 Visibility="{Binding IsEditing, Converter={StaticResource BoolToVis}}"
+                                                 IsVisibleChanged="AmountBox_IsVisibleChanged" PreviewKeyDown="AmountBox_PreviewKeyDown"
+                                                 LostKeyboardFocus="AmountBox_LostKeyboardFocus"
+                                                 AutomationProperties.Name="{Binding Row.Name, StringFormat='Amount due for {0}'}">
+                                            <TextBox.Style>
+                                                <Style TargetType="TextBox" BasedOn="{StaticResource WidgetAmountBox}">
+                                                    <Setter Property="BorderBrush" Value="{Binding Row.StatusForeground}" />
+                                                    <Setter Property="ToolTip" Value="Type the amount due and press Enter (Esc cancels). Leave it empty to remove it." />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding HasError}" Value="True">
+                                                            <Setter Property="BorderBrush" Value="{DynamicResource DangerFg}" />
+                                                            <Setter Property="Foreground" Value="{DynamicResource DangerFg}" />
+                                                            <Setter Property="ToolTip" Value="{x:Null}" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBox.Style>
+                                        </TextBox>
                                     </Grid>
                                 </Border>
                             </DataTemplate>
@@ -179,6 +210,18 @@
                 </StackPanel>
             </StackPanel>
         </Border>
+
+        <!-- Shown under the amount-due box while what's typed in it isn't a number. -->
+        <Popup x:Name="AmountErrorPopup" Placement="Bottom" StaysOpen="True" AllowsTransparency="True" IsHitTestVisible="False"
+               VerticalOffset="3" PopupAnimation="None" DataContext="{x:Null}" IsOpen="{Binding HasError, Mode=OneWay, FallbackValue=False}">
+            <Border Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource DangerFg}" BorderThickness="1.5"
+                    CornerRadius="8" Padding="9,5" Margin="0,0,8,8">
+                <Border.Effect>
+                    <DropShadowEffect BlurRadius="10" ShadowDepth="2" Opacity="0.25" />
+                </Border.Effect>
+                <TextBlock Text="Enter the amount as a number, like 45.99" FontSize="12.5" Foreground="{DynamicResource TextPrimary}" />
+            </Border>
+        </Popup>
 
         <!-- Shown while the mouse is over a calendar day that has bills. -->
         <Popup x:Name="DayPopup" Placement="Bottom" StaysOpen="True" AllowsTransparency="True" IsHitTestVisible="False"

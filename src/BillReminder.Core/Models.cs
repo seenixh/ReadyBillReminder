@@ -12,6 +12,16 @@ public sealed class Bill
     /// <summary>Expected amount, if the user entered one.</summary>
     public decimal? Amount { get; set; }
 
+    /// <summary>
+    /// What's owed this time (say, this month's credit card statement), entered from the desktop widget.
+    /// It counts only for the due date in <see cref="AmountDueFor"/>: once that date is paid it stops
+    /// applying, and if the payment is undone it applies again.
+    /// </summary>
+    public decimal? AmountDue { get; set; }
+
+    /// <summary>The due date <see cref="AmountDue"/> was entered for.</summary>
+    public DateOnly? AmountDueFor { get; set; }
+
     /// <summary>The current due date: the oldest occurrence that has not been paid yet.</summary>
     public DateOnly DueDate { get; set; }
 
@@ -51,6 +61,14 @@ public sealed class Bill
 
     [JsonIgnore]
     public Payment? LastPayment => Payments.Count == 0 ? null : Payments[^1];
+
+    /// <summary>The amount due entered for the current due date, if there is one.</summary>
+    [JsonIgnore]
+    public decimal? AmountDueNow => !IsCompleted && AmountDueFor == DueDate ? AmountDue : null;
+
+    /// <summary>What to pay this time: the amount due entered for this due date, otherwise the usual amount.</summary>
+    [JsonIgnore]
+    public decimal? AmountToPay => AmountDueNow ?? Amount;
 }
 
 public sealed class Payment
@@ -278,6 +296,11 @@ public sealed class AppData
             bill.RemindDaysBefore = Math.Clamp(bill.RemindDaysBefore, 0, BillInput.MaxRemindDays);
             if (bill.AnchorDate == default || bill.AnchorDate > bill.DueDate) bill.AnchorDate = bill.DueDate;
             if (bill.Amount < 0) bill.Amount = null;
+            if (bill.AmountDue is null or < 0 or > BillInput.MaxAmount || bill.AmountDueFor is null)
+            {
+                bill.AmountDue = null;
+                bill.AmountDueFor = null;
+            }
         }
 
         Settings.DefaultRemindDaysBefore = Math.Clamp(Settings.DefaultRemindDaysBefore, 0, BillInput.MaxRemindDays);

@@ -415,7 +415,7 @@ public partial class App : Application
             var bill = notices[0].Bill;
             var due = BillText.DueText(bill.DueDate, today);
             var title = $"{bill.Name}: {char.ToLowerInvariant(due[0])}{due[1..]}";
-            var amount = bill.Amount is null ? "" : BillText.Amount(bill.Amount) + " · ";
+            var amount = bill.AmountToPay is null ? "" : BillText.Amount(bill.AmountToPay) + " · ";
             return (title, $"{amount}Due {BillText.LongDate(bill.DueDate)}. Click to open Ready Bill Reminder.");
         }
 

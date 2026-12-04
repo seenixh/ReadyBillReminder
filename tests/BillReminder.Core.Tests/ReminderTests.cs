@@ -425,4 +425,100 @@ public class ReminderTests
         odd.Normalize();
         Assert.Equal(0, odd.Settings.WidgetNextRows);
     }
+
+    [Fact]
+    public void An_amount_due_is_used_instead_of_the_usual_amount_until_cleared()
+    {
+        var (service, _, store, bill) = Setup(T(2026, 12, 2, 10, 0));
+        Assert.Null(bill.AmountDueNow);
+        Assert.Equal(120m, bill.AmountToPay); // falls back to the usual amount
+
+        int saves = store.SaveCount;
+        Assert.True(service.SetAmountDue(bill.Id, 3456.345m));
+        Assert.Equal(3456.35m, bill.AmountDueNow); // rounded to cents
+        Assert.Equal(3456.35m, bill.AmountToPay);
+        Assert.Equal(D(2026, 12, 4), bill.AmountDueFor);
+        Assert.Equal(120m, bill.Amount); // the usual amount is left alone
+        Assert.Equal(saves + 1, store.SaveCount);
+
+        Assert.False(service.SetAmountDue(bill.Id, 3456.35m)); // no change, no save
+        Assert.Equal(saves + 1, store.SaveCount);
+
+        Assert.True(service.SetAmountDue(bill.Id, null));
+        Assert.Null(bill.AmountDue);
+        Assert.Null(bill.AmountDueFor);
+        Assert.Equal(120m, bill.AmountToPay);
+    }
+
+    [Fact]
+    public void An_amount_due_must_be_in_range_and_the_bill_not_done()
+    {
+        var (service, _, _, bill) = Setup(T(2026, 12, 2, 10, 0), kind: RecurrenceKind.OneTime);
+        Assert.Throws<ArgumentException>(() => service.SetAmountDue(bill.Id, -1m));
+        Assert.Throws<ArgumentException>(() => service.SetAmountDue(bill.Id, BillInput.MaxAmount + 1));
+        Assert.Null(bill.AmountDue);
+
+        Assert.True(service.SetAmountDue(bill.Id, 0m)); // zero is a real amount ("nothing owed this time")
+        Assert.Equal(0m, bill.AmountToPay);
+
+        service.MarkPaid(bill.Id, D(2026, 12, 2), 0m);
+        Assert.Null(bill.AmountDueNow);
+        Assert.Throws<InvalidOperationException>(() => service.SetAmountDue(bill.Id, 5m));
+    }
+
+    [Fact]
+    public void Paying_ends_the_amount_due_and_undoing_brings_it_back()
+    {
+        var (service, _, _, bill) = Setup(T(2026, 12, 2, 10, 0));
+        service.SetAmountDue(bill.Id, 98.76m);
+
+        service.MarkPaid(bill.Id, D(2026, 12, 2), bill.AmountToPay);
+        Assert.Equal(98.76m, bill.Payments.Single().AmountPaid);
+        Assert.Equal(D(2027, 1, 4), bill.DueDate);
+        Assert.Null(bill.AmountDueNow); // next month's bill starts without one
+        Assert.Equal(120m, bill.AmountToPay);
+
+        Assert.True(service.UndoLastPayment(bill.Id));
+        Assert.Equal(98.76m, bill.AmountDueNow);
+
+        // Moving the due date by editing the bill is a different occurrence, so the amount due no longer applies.
+        var input = BillInput.From(bill);
+        input.DueDate = D(2026, 12, 10);
+        service.UpdateBill(bill.Id, input);
+        Assert.Null(bill.AmountDueNow);
+        Assert.Equal(120m, bill.AmountToPay);
+    }
+
+    [Fact]
+    public void An_amount_due_survives_saving_and_odd_values_are_repaired()
+    {
+        var (service, _, _, bill) = Setup(T(2026, 12, 2, 10, 0));
+        service.SetAmountDue(bill.Id, 45.5m);
+
+        var json = System.Text.Json.JsonSerializer.Serialize(service.Data, JsonDataStore.JsonOptions);
+        var loaded = System.Text.Json.JsonSerializer.Deserialize<AppData>(json, JsonDataStore.JsonOptions)!;
+        loaded.Normalize();
+        var copy = loaded.Bills.Single();
+        Assert.Equal(45.5m, copy.AmountDue);
+        Assert.Equal(D(2026, 12, 4), copy.AmountDueFor);
+        Assert.Equal(45.5m, copy.AmountToPay);
+        Assert.DoesNotContain("AmountToPay", json);
+
+        var odd = new AppData
+        {
+            Bills =
+            [
+                new Bill { Name = "Negative", DueDate = D(2026, 12, 4), AmountDue = -5m, AmountDueFor = D(2026, 12, 4) },
+                new Bill { Name = "Too big", DueDate = D(2026, 12, 4), AmountDue = BillInput.MaxAmount + 1, AmountDueFor = D(2026, 12, 4) },
+                new Bill { Name = "No date", DueDate = D(2026, 12, 4), AmountDue = 10m },
+                new Bill { Name = "No amount", DueDate = D(2026, 12, 4), AmountDueFor = D(2026, 12, 4) },
+            ],
+        };
+        odd.Normalize();
+        Assert.All(odd.Bills, b =>
+        {
+            Assert.Null(b.AmountDue);
+            Assert.Null(b.AmountDueFor);
+        });
+    }
 }

@@ -1,3 +1,5 @@
+using System.ComponentModel;
+using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Media;
 using BillReminder.Core;
@@ -82,7 +84,7 @@ public sealed class BillRowVm
             ? $"{bill.Name}\nHidden: no reminders. Right-click › Unhide to bring it back.{lastPaidLine}"
             : isPaid
             ? $"{bill.Name}\nPaid (was due {BillText.LongDate(bill.DueDate)}){lastPaidLine}"
-            : $"{bill.Name}{AmountSuffix(bill.Amount, " · ")}\n{BillText.DueText(bill.DueDate, today)} ({BillText.LongDate(bill.DueDate)})\n" +
+            : $"{bill.Name}{AmountSuffix(bill.AmountToPay, " · ")}\n{BillText.DueText(bill.DueDate, today)} ({BillText.LongDate(bill.DueDate)})\n" +
               $"Reminder: {BillText.LongDate(DateOnly.FromDateTime(remindAt))} at {BillText.Time(TimeOnly.FromDateTime(remindAt))}" +
               lastPaidLine + "\n" +
               bill.Recurrence.Describe() + " · " +
@@ -109,7 +111,7 @@ public sealed class BillRowVm
         {
             Bill = bill,
             Name = bill.Name,
-            AmountText = BillText.Amount(bill.Amount),
+            AmountText = BillText.Amount(bill.AmountToPay),
             DueText = isHidden ? "Hidden" : isPaid ? "Paid ✓" : BillText.DueText(bill.DueDate, today),
             DateSuffix = isHidden
                 ? (bill.HiddenOn is { } hiddenOn ? " since " + BillText.CompactDate(hiddenOn, today) : "") + " · no reminders"
@@ -131,6 +133,71 @@ public sealed class BillRowVm
 
     private static string AmountSuffix(decimal? amount, string separator = ", ") =>
         amount is null ? "" : separator + BillText.Amount(amount);
+}
+
+/// <summary>
+/// A bill that's due, as the desktop widget shows it: "Pay", then the amount due. Pointing at the bill shows a
+/// "Due" button when there's no amount yet; clicking it (or the amount) turns it into a box to type the amount in.
+/// </summary>
+public sealed class WidgetBillVm : INotifyPropertyChanged
+{
+    private bool _isHovered, _isEditing, _hasError;
+    private string _editText = "";
+
+    public required BillRowVm Row { get; init; }
+
+    public Bill Bill => Row.Bill;
+    public bool HasAmount => Row.HasAmount;
+    public string SlotText => HasAmount ? Row.AmountText : "Due";
+    public string SlotToolTip => HasAmount ? "Amount due. Click to change it." : "Enter the amount due";
+
+    /// <summary>True while the mouse is over the bill.</summary>
+    public bool IsHovered
+    {
+        get => _isHovered;
+        set { if (Set(ref _isHovered, value)) Notify(nameof(ShowSlot), nameof(SlotBorder)); }
+    }
+
+    /// <summary>True while the amount due is being typed in.</summary>
+    public bool IsEditing
+    {
+        get => _isEditing;
+        set { if (Set(ref _isEditing, value)) Notify(nameof(ShowSlot)); }
+    }
+
+    public string EditText
+    {
+        get => _editText;
+        set { if (Set(ref _editText, value ?? "")) HasError = false; }
+    }
+
+    /// <summary>The typed amount isn't a number.</summary>
+    public bool HasError
+    {
+        get => _hasError;
+        set => Set(ref _hasError, value);
+    }
+
+    /// <summary>The amount (or "Due") shows beside "Pay" when there's an amount, or while pointing at the bill.</summary>
+    public bool ShowSlot => !IsEditing && (HasAmount || IsHovered);
+
+    /// <summary>Outlined like a button only while pointing at the bill; otherwise the amount reads as plain text.</summary>
+    public Brush SlotBorder => IsHovered ? Row.StatusForeground : Brushes.Transparent;
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    private bool Set<T>(ref T field, T value, [CallerMemberName] string name = "")
+    {
+        if (EqualityComparer<T>.Default.Equals(field, value)) return false;
+        field = value;
+        Notify(name);
+        return true;
+    }
+
+    private void Notify(params string[] names)
+    {
+        foreach (var name in names) PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+    }
 }
 
 /// <summary>One day in the desktop widget's mini calendar.</summary>
@@ -184,7 +251,9 @@ public sealed class DayLineVm
             };
         }
 
-        var amount = bill.Amount is null ? "" : $" · {BillText.Amount(bill.Amount)}";
+        // The current due date uses the amount due entered for it; later ones the usual amount.
+        var expected = entry.Kind == CalendarEntryKind.Current ? bill.AmountToPay : bill.Amount;
+        var amount = expected is null ? "" : $" · {BillText.Amount(expected)}";
         var status = entry.Status switch
         {
             BillStatus.Overdue => "overdue",
@@ -220,7 +289,8 @@ public sealed class ChipVm
     public static ChipVm Create(CalendarEntry entry, DateOnly today)
     {
         var bill = entry.Bill;
-        var amount = bill.Amount is null ? "" : " · " + BillText.Amount(bill.Amount);
+        var expected = entry.Kind == CalendarEntryKind.Current ? bill.AmountToPay : bill.Amount;
+        var amount = expected is null ? "" : " · " + BillText.Amount(expected);
         return entry.Kind switch
         {
             CalendarEntryKind.Paid => new ChipVm

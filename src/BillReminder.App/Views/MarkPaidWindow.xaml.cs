@@ -17,8 +17,8 @@ public partial class MarkPaidWindow : Window
         var today = service.Today;
         NameText.Text = bill.Name;
         DueText.Text = $"Due {BillText.LongDate(bill.DueDate)} · {BillText.DueText(bill.DueDate, today).ToLowerInvariant()}" +
-                       (bill.Amount is null ? "" : " · " + BillText.Amount(bill.Amount));
-        AmountBox.Text = BillText.AmountForEditing(bill.Amount);
+                       (bill.AmountToPay is null ? "" : " · " + BillText.Amount(bill.AmountToPay));
+        AmountBox.Text = BillText.AmountForEditing(bill.AmountToPay); // the amount due entered for this date, if any
         PaidOnField.Date = today;
 
         var next = bill.Recurrence.NextAfter(bill.AnchorDate, bill.DueDate);

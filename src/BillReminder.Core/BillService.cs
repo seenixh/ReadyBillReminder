@@ -186,6 +186,25 @@ public sealed class BillService
         return payment;
     }
 
+    /// <summary>
+    /// Sets what's owed for the bill's current due date (say, this month's credit card statement). It's used
+    /// instead of the usual amount until that date is paid. Null removes it. Returns false if nothing changed.
+    /// </summary>
+    public bool SetAmountDue(Guid id, decimal? amount)
+    {
+        var bill = Get(id);
+        if (bill.IsCompleted) throw new InvalidOperationException($"\"{bill.Name}\" is already marked paid.");
+        if (amount is < 0 or > BillInput.MaxAmount) throw new ArgumentException("The amount due must be between 0 and 999,999,999.");
+
+        amount = RoundAmount(amount);
+        if (amount == bill.AmountDueNow) return false;
+
+        bill.AmountDue = amount;
+        bill.AmountDueFor = amount is null ? null : bill.DueDate;
+        Commit();
+        return true;
+    }
+
     /// <summary>Removes the most recent payment and puts the bill back on that due date.</summary>
     public bool UndoLastPayment(Guid id)
     {

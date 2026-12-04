@@ -67,6 +67,8 @@ public partial class DesktopWidget : Window, Celebrations.ICelebrationHost
             _savePosition.Stop();
             _savePosition.Start();
         };
+        // Clicking away while typing an amount due keeps what was typed (or drops it if it isn't a number).
+        Deactivated += (_, _) => EndAmountDue(save: true, giveBackFocus: false);
         Closed += (_, _) =>
         {
             if (_foregroundHook != IntPtr.Zero) UnhookWinEvent(_foregroundHook);
@@ -131,7 +133,7 @@ public partial class DesktopWidget : Window, Celebrations.ICelebrationHost
         if (_dragRows != _service.Settings.WidgetNextRows) _service.UpdateSettings(s => s.WidgetNextRows = _dragRows);
     }
 
-    public ObservableCollection<BillRowVm> Items { get; } = [];
+    public ObservableCollection<WidgetBillVm> Items { get; } = [];
     public ObservableCollection<MiniDayVm> Days { get; } = [];
     public ObservableCollection<string> WeekdayLetters { get; } = [];
 
@@ -162,18 +164,25 @@ public partial class DesktopWidget : Window, Celebrations.ICelebrationHost
 
         var next = _service.ComingUpBills();
 
-        var signature = string.Join("|", due.Select(b => $"{b.Id:N}:{BillSchedule.StatusOf(b, settings, now)}:{b.Amount}:{b.Name}"))
+        var signature = string.Join("|", due.Select(b => $"{b.Id:N}:{BillSchedule.StatusOf(b, settings, now)}:{b.AmountToPay}:{b.Name}"))
                         + $"#{today.DayNumber}#{string.Join(",", next.Select(b => $"{b.Id:N}{b.DueDate}{b.Name}"))}#{settings.WidgetOnTop}"
                         + $"#{settings.WidgetShowCalendar}#{_calendarMonth.DayNumber}";
         Topmost = settings.WidgetOnTop;
         if (!NextGrip.IsDragging) ShowNextRows(settings.WidgetNextRows);
+
+        // Rebuilding the rows would throw away an amount due that's being typed: catch up once it's done.
+        if (_editing is not null)
+        {
+            _refreshWaiting = true;
+            return;
+        }
         if (!force && signature == _signature) return;
         _signature = signature;
 
         Items.Clear();
-        foreach (var bill in due) Items.Add(BillRowVm.Create(bill, settings, now));
+        foreach (var bill in due) Items.Add(new WidgetBillVm { Row = BillRowVm.Create(bill, settings, now) });
 
-        decimal total = due.Sum(b => b.Amount ?? 0);
+        decimal total = due.Sum(b => b.AmountToPay ?? 0);
         SummaryText.Text = due.Count == 0
             ? BillText.LongDate(today)
             : (due.Count == 1 ? "1 bill" : $"{due.Count} bills") + (total > 0 ? " · " + BillText.Amount(total) : "");
@@ -189,7 +198,7 @@ public partial class DesktopWidget : Window, Celebrations.ICelebrationHost
                 FontSize = 12.5,
                 Height = NextRowHeight,
                 TextTrimming = TextTrimming.CharacterEllipsis,
-                ToolTip = bill.Amount is null ? null : BillText.Amount(bill.Amount),
+                ToolTip = bill.AmountToPay is null ? null : BillText.Amount(bill.AmountToPay),
             };
             line.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondary");
             NextList.Children.Add(line);
@@ -405,7 +414,154 @@ public partial class DesktopWidget : Window, Celebrations.ICelebrationHost
 
     private void Paid_Click(object sender, RoutedEventArgs e)
     {
-        if ((sender as FrameworkElement)?.DataContext is BillRowVm row) BillActions.MarkPaid(null, row.Bill, paidFrom: this);
+        if (RowOf(sender) is not { } row) return;
+
+        // "Pay" while typing an amount due: keep the amount first, so Mark as paid starts with it.
+        var bill = row.Bill;
+        if (_editing is not null && !EndAmountDue(save: true, giveBackFocus: false, keepBadText: true)) return;
+        BillActions.MarkPaid(null, bill, paidFrom: this);
+    }
+
+    // ----- Amount due -----
+
+    private WidgetBillVm? _editing;
+    private bool _refreshWaiting;
+    private IntPtr _returnFocusTo;
+
+    private static WidgetBillVm? RowOf(object sender) => (sender as FrameworkElement)?.DataContext as WidgetBillVm;
+
+    private void Card_MouseEnter(object sender, MouseEventArgs e)
+    {
+        if (RowOf(sender) is { } row) row.IsHovered = true;
+    }
+
+    private void Card_MouseLeave(object sender, MouseEventArgs e)
+    {
+        if (RowOf(sender) is { } row) row.IsHovered = false;
+    }
+
+    /// <summary>"Due" (or the amount) was clicked: turn it into a box to type the amount due in.</summary>
+    private void AmountDue_Click(object sender, RoutedEventArgs e)
+    {
+        if (RowOf(sender) is not { } row) return;
+        var id = row.Bill.Id;
+        bool hovered = row.IsHovered;
+        if (_editing is not null)
+        {
+            if (!EndAmountDue(save: true, giveBackFocus: false, keepBadText: true)) return;
+            // Saving rebuilds the rows: carry on with the new row for the same bill.
+            row = Items.FirstOrDefault(r => r.Bill.Id == id) ?? row;
+            row.IsHovered = hovered;
+        }
+
+        // Take the keyboard before the box appears, so it can be focused as soon as it shows.
+        _editing = row;
+        BeginTyping();
+        row.EditText = BillText.AmountForEditing(row.Bill.AmountToPay);
+        row.HasError = false;
+        row.IsEditing = true;
+    }
+
+    private void AmountBox_IsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (sender is not TextBox box || !box.IsVisible) return;
+        box.Focus();
+        box.SelectAll();
+
+        // "Not a number" shows under this box while the row says so.
+        AmountErrorPopup.PlacementTarget = box;
+        AmountErrorPopup.DataContext = RowOf(box);
+    }
+
+    private void AmountBox_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter)
+        {
+            EndAmountDue(save: true, giveBackFocus: true, keepBadText: true);
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Escape)
+        {
+            EndAmountDue(save: false, giveBackFocus: true);
+            e.Handled = true;
+        }
+    }
+
+    private void AmountBox_LostKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
+    {
+        if (RowOf(sender) is { IsEditing: true } row && ReferenceEquals(row, _editing)) EndAmountDue(save: true, giveBackFocus: false);
+    }
+
+    /// <summary>
+    /// Stops typing an amount due, saving it if asked. Empty removes the amount due. Text that isn't a number
+    /// is either kept in the box, marked in red (keepBadText: Enter, or "Pay"), or dropped (clicking away).
+    /// Returns false only when bad text was kept.
+    /// </summary>
+    private bool EndAmountDue(bool save, bool giveBackFocus, bool keepBadText = false)
+    {
+        if (_editing is not { } row) return true;
+
+        decimal? amount = null;
+        bool valid = !save || BillText.TryParseAmount(row.EditText, out amount);
+        if (!valid && keepBadText)
+        {
+            row.HasError = true;
+            return false;
+        }
+
+        _editing = null;
+        row.IsEditing = false;
+        row.HasError = false;
+        AmountErrorPopup.DataContext = null;
+        EndTyping(giveBackFocus);
+
+        bool changed = false;
+        if (save && valid && amount != row.Bill.AmountToPay && _service.Find(row.Bill.Id) is { IsCompleted: false })
+        {
+            try
+            {
+                changed = _service.SetAmountDue(row.Bill.Id, amount);
+            }
+            catch (Exception ex) when (ex is ArgumentException or KeyNotFoundException or InvalidOperationException)
+            {
+                // The bill was paid or removed meanwhile; nothing to keep.
+            }
+        }
+
+        if (_refreshWaiting && !changed)
+        {
+            _refreshWaiting = false;
+            Refresh(force: true);
+        }
+        _refreshWaiting = false;
+        return true;
+    }
+
+    // The widget normally never takes the keyboard (WS_EX_NOACTIVATE). To type an amount due it has to, just
+    // for that moment; afterwards Enter or Esc hands the keyboard back to whatever had it.
+    private void BeginTyping()
+    {
+        if (_handle == IntPtr.Zero) return;
+        var foreground = GetForegroundWindow();
+        _returnFocusTo = foreground == _handle ? IntPtr.Zero : foreground;
+        SetNoActivate(false);
+        Activate();
+    }
+
+    private void EndTyping(bool giveBackFocus)
+    {
+        if (_handle == IntPtr.Zero) return;
+        SetNoActivate(true);
+        var previous = _returnFocusTo;
+        _returnFocusTo = IntPtr.Zero;
+        if (giveBackFocus && previous != IntPtr.Zero && IsWindow(previous) && GetForegroundWindow() == _handle)
+            SetForegroundWindow(previous);
+    }
+
+    private void SetNoActivate(bool on)
+    {
+        int style = GetWindowLong(_handle, GwlExStyle);
+        SetWindowLong(_handle, GwlExStyle, on ? style | WsExNoActivate : style & ~WsExNoActivate);
     }
 
     private void OpenMenu(UIElement target, PlacementMode placement)
@@ -460,7 +616,7 @@ public partial class DesktopWidget : Window, Celebrations.ICelebrationHost
     {
         for (; node is not null && node != Frame; node = node is Visual ? VisualTreeHelper.GetParent(node) : LogicalTreeHelper.GetParent(node))
         {
-            if (node is ButtonBase or ScrollBar or Thumb) return true;
+            if (node is ButtonBase or ScrollBar or Thumb or TextBoxBase) return true;
         }
         return false;
     }
@@ -486,6 +642,15 @@ public partial class DesktopWidget : Window, Celebrations.ICelebrationHost
 
     [DllImport("user32.dll")]
     private static extern bool IsIconic(IntPtr hwnd);
+
+    [DllImport("user32.dll")]
+    private static extern bool IsWindow(IntPtr hwnd);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetForegroundWindow();
+
+    [DllImport("user32.dll")]
+    private static extern bool SetForegroundWindow(IntPtr hwnd);
 
     [DllImport("user32.dll")]
     private static extern bool ShowWindow(IntPtr hwnd, int command);
