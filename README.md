@@ -11,6 +11,29 @@ A compact Windows bill reminder that lives in the system tray. It glows when a b
 - **A little celebration:** optionally, confetti, fireworks or another short animation (with its own sound, if you like) plays each time you mark a bill paid.
 - **Backups and export:** daily automatic backups to a folder you choose, plus export and restore of everything in one file.
 
+## Screenshots
+
+![The main window: bills due now, upcoming bills and a month calendar](docs/screenshots/main-window.png)
+
+<table>
+  <tr>
+    <td align="center" valign="top" width="36%">
+      <img src="docs/screenshots/widget.png" alt="The desktop widget in the Black &amp; gold theme: bills due, the next 30 days and a mini calendar"><br>
+      <sub>The desktop widget (Black &amp; gold theme)</sub>
+    </td>
+    <td align="center" valign="top">
+      <img src="docs/screenshots/mark-paid.png" alt="Mark as paid, with the amount due already filled in"><br>
+      <sub>Mark as paid, with the amount due filled in</sub><br><br>
+      <img src="docs/screenshots/settings.png" alt="Settings, open at the Reminders page"><br>
+      <sub>Settings</sub>
+    </td>
+  </tr>
+</table>
+
+![The main window in the Black & gold theme](docs/screenshots/main-window-black-gold.png)
+
+<sub>The bills in these screenshots are made-up examples.</sub>
+
 ## Install
 
 1. Download **`ReadyBillReminder-Setup-<version>.exe`** from the [latest release](https://github.com/seenixh/ReadyBillReminder/releases/latest) and run it. It installs just for you (no administrator prompt) into `%LOCALAPPDATA%\Programs\Ready Bill Reminder` and adds a Start menu entry.
