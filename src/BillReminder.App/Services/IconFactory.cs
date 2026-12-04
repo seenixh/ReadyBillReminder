@@ -6,9 +6,19 @@ using BillReminder.Core;
 
 namespace BillReminder.App.Services;
 
-/// <summary>The icon artwork choices. All are a rounded tile (whose color pulses when glowing) with a symbol on it.</summary>
+/// <summary>
+/// The icon artwork choices. <see cref="GoldCalendar"/> and <see cref="GoldBell"/> stand on their own; the rest are
+/// a rounded tile (whose color pulses when glowing) with a symbol on it.
+/// </summary>
 internal enum IconDesign
 {
+    /// <summary>
+    /// The current icon: a gold calendar page with a black header and a black "$", standing on its own with no tile,
+    /// frame or border. When glowing, the gold itself pulses orange (due) or red (overdue).
+    /// </summary>
+    GoldCalendar,
+    /// <summary>A gold bell with a "$" cut into it, with no tile. Glows like <see cref="GoldCalendar"/>.</summary>
+    GoldBell,
     /// <summary>The original: a "$" on the tile.</summary>
     Dollar,
     /// <summary>A calendar page with a "$" on it.</summary>
@@ -44,7 +54,7 @@ internal static class IconFactory
     public const int GlowFrameCount = 24;
 
     /// <summary>The design and colors used by the app.</summary>
-    public const IconDesign CurrentDesign = IconDesign.CalendarDollar;
+    public const IconDesign CurrentDesign = IconDesign.GoldCalendar;
     public static IconColors CurrentColors => BlackGold;
 
     private static readonly Color White = Color.White;
@@ -81,11 +91,20 @@ internal static class IconFactory
     }
 
     /// <summary>
-    /// Colors for a glow frame (<paramref name="t"/> runs 0 = dim to 1 = brightest): the tile pulses amber or red
-    /// with a white symbol, whatever the normal color scheme, so an alert always stands out.
+    /// Colors for a glow frame (<paramref name="t"/> runs 0 = dim to 1 = brightest). A tiled design's tile pulses
+    /// amber or red with a white symbol, whatever the normal color scheme, so an alert always stands out. A design
+    /// with no tile pulses its gold instead, orange or red, well apart from its usual color.
     /// </summary>
-    public static IconColors GlowColors(GlowLevel level, double t)
+    public static IconColors GlowColors(GlowLevel level, double t, IconDesign design = CurrentDesign)
     {
+        if (!HasTile(design))
+        {
+            var shape = level == GlowLevel.Overdue
+                ? Lerp(Color.FromArgb(0xB9, 0x1C, 0x1C), Color.FromArgb(0xFF, 0x6B, 0x6B), t)
+                : Lerp(Color.FromArgb(0xD9, 0x5A, 0x0B), Color.FromArgb(0xFF, 0xA5, 0x2E), t);
+            return BlackGold with { Shape = shape };
+        }
+
         var (edge, center) = level == GlowLevel.Overdue
             ? (Lerp(Color.FromArgb(0x99, 0x1B, 0x1B), Color.FromArgb(0xEF, 0x44, 0x44), t),
                Lerp(Color.FromArgb(0xDC, 0x26, 0x26), Color.FromArgb(0xFE, 0xCA, 0xCA), t))
@@ -103,9 +122,15 @@ internal static class IconFactory
         g.Clear(Color.Transparent);
 
         float s = size;
-        DrawTile(g, s, colors);
+        if (HasTile(design)) DrawTile(g, s, colors);
         switch (design)
         {
+            case IconDesign.GoldCalendar:
+                DrawGoldCalendar(g, s, colors);
+                break;
+            case IconDesign.GoldBell:
+                DrawGoldBell(g, s, colors);
+                break;
             case IconDesign.CalendarDollar:
                 DrawCalendar(g, s, colors);
                 FillGlyph(g, "$", s * 0.5f, s * 0.615f, s * 0.30f, colors.Detail);
@@ -127,7 +152,136 @@ internal static class IconFactory
         return bitmap;
     }
 
+    private static bool HasTile(IconDesign design) => design is not (IconDesign.GoldCalendar or IconDesign.GoldBell);
+
     // ----- Pieces -----
+
+    /// <summary>
+    /// The gold calendar, laid out on a 256-unit grid: a page shaded from light to dark gold with a gold rim, a black
+    /// header band, two gold binder rings, and a black "$". Only <see cref="IconColors.Shape"/> (the gold) and
+    /// <see cref="IconColors.Detail"/> (the black) are used.
+    /// </summary>
+    private static void DrawGoldCalendar(Graphics g, float s, IconColors c)
+    {
+        float u = s / 256f;
+        EnlargeAtTraySizes(g, s, 128 * u, 128 * u);
+        var (light, dark, outline) = GoldShades(c.Shape);
+
+        using var page = RoundedRect(new RectangleF(30 * u, 50 * u, 196 * u, 182 * u), 28 * u);
+        FillShaded(g, page, LinearGradientMode.ForwardDiagonal, light, c.Shape, dark);
+
+        var oldClip = g.Clip;
+        g.SetClip(page);
+        using (var header = new GraphicsPath())
+        {
+            header.AddRectangle(new RectangleF(30 * u, 50 * u, 196 * u, 58 * u));
+            FillShaded(g, header, LinearGradientMode.Vertical, Lerp(c.Detail, White, 0.15), Lerp(c.Detail, White, 0.08), c.Detail);
+        }
+        g.Clip = oldClip;
+        oldClip.Dispose();
+
+        using (var rim = new Pen(c.Shape, Math.Max(1f, 8 * u))) g.DrawPath(rim, page);
+
+        using var ringOutline = new Pen(outline, Math.Max(0.6f, 5 * u));
+        foreach (var x in new[] { 68f, 164f })
+        {
+            using var ring = RoundedRect(new RectangleF(x * u, 22 * u, 24 * u, 54 * u), 12 * u);
+            FillShaded(g, ring, LinearGradientMode.Vertical, light, c.Shape, dark);
+            g.DrawPath(ringOutline, ring);
+        }
+
+        FillGlyph(g, "$", 128 * u, 170 * u, 90 * u, c.Detail, heavy: true);
+        g.ResetTransform();
+    }
+
+    /// <summary>
+    /// The gold bell, laid out on a 256-unit grid: knob, body, lip and clapper, each shaded from light to dark gold
+    /// with a thin dark outline (so it holds up on a light taskbar), a shine down the left side, and a "$" cut into
+    /// the body. Only <see cref="IconColors.Shape"/> (the gold) and <see cref="IconColors.Detail"/> (the "$") are used.
+    /// </summary>
+    private static void DrawGoldBell(Graphics g, float s, IconColors c)
+    {
+        float u = s / 256f;
+        PointF Q(float x, float y) => new(x * u, y * u);
+
+        EnlargeAtTraySizes(g, s, 128 * u, 132 * u);
+        var (light, dark, outline) = GoldShades(c.Shape);
+        using var pen = new Pen(outline, Math.Max(0.75f, 5 * u)) { LineJoin = LineJoin.Round };
+
+        void Shade(GraphicsPath path, LinearGradientMode direction)
+        {
+            FillShaded(g, path, direction, light, c.Shape, dark);
+            g.DrawPath(pen, path);
+        }
+
+        using (var knob = new GraphicsPath())
+        {
+            knob.AddEllipse(113 * u, 21 * u, 30 * u, 30 * u);
+            Shade(knob, LinearGradientMode.Vertical);
+        }
+
+        using (var body = new GraphicsPath())
+        {
+            body.AddBezier(Q(128, 46), Q(90, 46), Q(68, 76), Q(68, 116));
+            body.AddLine(Q(68, 116), Q(68, 156));
+            body.AddBezier(Q(68, 156), Q(68, 174), Q(58, 186), Q(42, 194));
+            body.AddLine(Q(42, 194), Q(214, 194));
+            body.AddBezier(Q(214, 194), Q(198, 186), Q(188, 174), Q(188, 156));
+            body.AddLine(Q(188, 156), Q(188, 116));
+            body.AddBezier(Q(188, 116), Q(188, 76), Q(166, 46), Q(128, 46));
+            body.CloseFigure();
+            Shade(body, LinearGradientMode.ForwardDiagonal);
+        }
+
+        using (var lip = RoundedRect(new RectangleF(34 * u, 188 * u, 188 * u, 22 * u), 11 * u))
+            Shade(lip, LinearGradientMode.Vertical);
+
+        using (var clapper = new GraphicsPath())
+        {
+            clapper.AddEllipse(111 * u, 209 * u, 34 * u, 34 * u);
+            Shade(clapper, LinearGradientMode.Vertical);
+        }
+
+        // The shine is too fine to show at tray sizes, where it would only smudge the outline.
+        if (s >= 32)
+        {
+            using var shine = new Pen(Color.FromArgb(115, 255, 255, 255), 9 * u) { StartCap = LineCap.Round, EndCap = LineCap.Round };
+            using var stroke = new GraphicsPath();
+            stroke.AddBezier(Q(90, 86), Q(84, 100), Q(83, 112), Q(83, 128));
+            stroke.AddLine(Q(83, 128), Q(83, 150));
+            g.DrawPath(shine, stroke);
+        }
+
+        FillGlyph(g, "$", 128 * u, 128 * u, 88 * u, c.Detail, heavy: true);
+        g.ResetTransform();
+    }
+
+    /// <summary>At tray sizes every pixel counts, so a symbol with no tile is drawn a little larger, filling more of the square.</summary>
+    private static void EnlargeAtTraySizes(Graphics g, float s, float cx, float cy)
+    {
+        if (s >= 32) return;
+        g.TranslateTransform(cx, cy);
+        g.ScaleTransform(1.08f, 1.08f);
+        g.TranslateTransform(-cx, -cy);
+    }
+
+    /// <summary>The lighter, darker and outline tones of a gold (or, when glowing, orange or red) shape.</summary>
+    private static (Color Light, Color Dark, Color Outline) GoldShades(Color shape) => (
+        Lerp(shape, White, 0.5),
+        Lerp(shape, Color.FromArgb(0x4A, 0x1C, 0x00), 0.4),
+        Lerp(shape, Color.FromArgb(0x2A, 0x10, 0x00), 0.7));
+
+    /// <summary>Fills a shape with a three-tone gradient (light, middle, dark) across its bounds.</summary>
+    private static void FillShaded(Graphics g, GraphicsPath path, LinearGradientMode direction, Color light, Color middle, Color dark)
+    {
+        var bounds = path.GetBounds();
+        bounds.Inflate(1, 1); // keeps the gradient from wrapping round at the very edge
+        using var brush = new LinearGradientBrush(bounds, light, dark, direction)
+        {
+            InterpolationColors = new ColorBlend { Colors = [light, middle, dark], Positions = [0f, 0.5f, 1f] },
+        };
+        g.FillPath(brush, path);
+    }
 
     private static void DrawTile(Graphics g, float s, IconColors c)
     {
@@ -246,12 +400,12 @@ internal static class IconFactory
         g.DrawLines(pen, points.Select(p => P(s, p.X, p.Y)).ToArray());
     }
 
-    /// <summary>Draws text (like "$") scaled and centered by its actual outline.</summary>
-    private static void FillGlyph(Graphics g, string text, float cx, float cy, float height, Color color)
+    /// <summary>Draws text (like "$") scaled and centered by its actual outline, in Segoe UI Bold or (heavy) Black.</summary>
+    private static void FillGlyph(Graphics g, string text, float cx, float cy, float height, Color color, bool heavy = false)
     {
         using var path = new GraphicsPath();
-        using var family = new FontFamily("Segoe UI");
-        path.AddString(text, family, (int)FontStyle.Bold, 100f, new PointF(0, 0), StringFormat.GenericTypographic);
+        var (family, style) = heavy ? HeavyFont() : (new FontFamily("Segoe UI"), FontStyle.Bold);
+        using (family) path.AddString(text, family, (int)style, 100f, new PointF(0, 0), StringFormat.GenericTypographic);
         var bounds = path.GetBounds();
         float scale = height / bounds.Height;
         using var matrix = new Matrix();
@@ -261,6 +415,19 @@ internal static class IconFactory
         path.Transform(matrix);
         using var brush = new SolidBrush(color);
         g.FillPath(brush, path);
+    }
+
+    /// <summary>Segoe UI Black, which comes with Windows 10 and 11; Segoe UI Bold if it's missing.</summary>
+    private static (FontFamily Family, FontStyle Style) HeavyFont()
+    {
+        try
+        {
+            return (new FontFamily("Segoe UI Black"), FontStyle.Regular);
+        }
+        catch (ArgumentException)
+        {
+            return (new FontFamily("Segoe UI"), FontStyle.Bold);
+        }
     }
 
     // ----- Geometry helpers (coordinates are fractions of the icon size) -----

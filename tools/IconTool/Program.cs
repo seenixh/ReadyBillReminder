@@ -35,7 +35,9 @@ static void WritePreview(string path, IconColors colors)
 {
     var designs = new (IconDesign Design, string Label)[]
     {
-        (IconDesign.Dollar, "Current: $ tile"),
+        (IconDesign.GoldCalendar, "Current: gold calendar"),
+        (IconDesign.GoldBell, "Gold bell"),
+        (IconDesign.Dollar, "Original: $ tile"),
         (IconDesign.CalendarDollar, "1  Calendar + $"),
         (IconDesign.BellDollar, "2  Bell + $ coin"),
         (IconDesign.ReceiptCheck, "3  Bill + paid check"),
@@ -89,8 +91,8 @@ static void WritePreview(string path, IconColors colors)
         foreach (var tile in new[]
                  {
                      colors,
-                     IconFactory.GlowColors(GlowLevel.Due, 0.6),
-                     IconFactory.GlowColors(GlowLevel.Overdue, 0.6),
+                     IconFactory.GlowColors(GlowLevel.Due, 0.6, design),
+                     IconFactory.GlowColors(GlowLevel.Overdue, 0.6, design),
                  })
         {
             using var small = IconFactory.Render(16, design, tile);

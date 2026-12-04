@@ -90,7 +90,7 @@ dotnet run --project src\BillReminder.App -- --data-dir .\sample-data   # try it
 
 ### Icon
 
-The icon (black-and-gold calendar with "$") is drawn in code in `src/BillReminder.App/Services/IconFactory.cs`, which also makes the tray icon and its glow. After changing it, regenerate the program icon with `dotnet run --project tools/IconTool -- ico src/BillReminder.App/Assets/app.ico`.
+The icon (a gold calendar page with a black header and a black "$", standing on its own with no tile or border) is drawn in code in `src/BillReminder.App/Services/IconFactory.cs`, which also makes the tray icon and its glow. After changing it, regenerate the program icon with `dotnet run --project tools/IconTool -- ico src/BillReminder.App/Assets/app.ico`.
 
 ### Paid animations
 
