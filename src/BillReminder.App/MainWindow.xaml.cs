@@ -41,18 +41,20 @@ public partial class MainWindow : Window
         service.Changed += OnServiceChanged;
         ThemeManager.ThemeChanged += OnThemeChanged;
         BillActions.UndoableActionDone += ShowUndo;
+        App.Instance.UpdateChanged += RefreshUpdateBanner;
         Closed += (_, _) =>
         {
             service.Changed -= OnServiceChanged;
             ThemeManager.ThemeChanged -= OnThemeChanged;
             BillActions.UndoableActionDone -= ShowUndo;
+            App.Instance.UpdateChanged -= RefreshUpdateBanner;
         };
         StateChanged += OnStateChanged;
         Closing += OnClosing;
         PreviewKeyDown += OnPreviewKeyDown;
 
         Refresh(force: true);
-        if (App.Instance.Updates.Available is { } update) ShowUpdateAvailable(update);
+        RefreshUpdateBanner();
     }
 
     public ObservableCollection<BillRowVm> DueNow { get; } = [];
@@ -262,7 +264,7 @@ public partial class MainWindow : Window
         else
         {
             e.Cancel = true;
-            Dispatcher.BeginInvoke(App.Instance.ExitApp);
+            Dispatcher.BeginInvoke(App.Instance.ExitByUser);
         }
     }
 
@@ -504,34 +506,57 @@ public partial class MainWindow : Window
 
     // ----- Update bar -----
 
-    private ReleaseInfo? _update;
+    private Version? _bannerClosedFor; // "Not now": the bar stays away for this version until the app restarts
+    private bool _installingUpdate;
 
-    internal void ShowUpdateAvailable(ReleaseInfo release)
+    /// <summary>
+    /// The bar about a new version: shown when there is one that doesn't go in by itself (installing by itself is
+    /// off, it didn't go in last time, or this copy can't) and that wasn't skipped.
+    /// </summary>
+    private void RefreshUpdateBanner()
     {
-        _update = release;
-        UpdateBannerText.Text = $"{AppInfo.Name} {Releases.Normalize(release.Version).ToString(3)} is available " +
-                                $"(you have {AppInfo.VersionText}). Your bills and settings are kept.";
-        InstallUpdateButton.IsEnabled = release.Installer is not null;
+        if (_installingUpdate) return;
+        var app = App.Instance;
+        if (app.AvailableUpdate is not { } u || app.Skipped(u) || app.GoesInByItself(u) || _bannerClosedFor == u.Version)
+        {
+            UpdateBanner.Visibility = Visibility.Collapsed;
+            return;
+        }
+        UpdateBannerText.Text = $"{AppInfo.Name} {u.VersionText} is available (you have {Updates.CurrentText}). Your bills and settings are kept.";
+        InstallUpdateButton.IsEnabled = Updates.FileFor(u) is not null;
         InstallUpdateButton.Content = "Install update";
         UpdateBanner.Visibility = Visibility.Visible;
     }
 
     private async void InstallUpdate_Click(object sender, RoutedEventArgs e)
     {
-        if (_update is not { } release) return;
+        if (App.Instance.AvailableUpdate is not { } u || _installingUpdate) return;
+        _installingUpdate = true;
         InstallUpdateButton.IsEnabled = false;
         var progress = new Progress<double>(p => InstallUpdateButton.Content = $"Downloading… {p:P0}");
-        if (!await App.Instance.InstallUpdateAsync(release, this, progress))
+        string? error;
+        try
         {
-            InstallUpdateButton.IsEnabled = true;
-            InstallUpdateButton.Content = "Install update";
+            error = await App.Instance.DownloadAndInstallAsync(u, progress, CancellationToken.None); // on success the app restarts
         }
+        catch (Exception ex) when (ex is UpdateException or OperationCanceledException or IOException or UnauthorizedAccessException)
+        {
+            Log.Error("Installing the update failed", ex);
+            error = ex.Message;
+        }
+        _installingUpdate = false;
+        if (error is null) return;
+        RefreshUpdateBanner();
+        BillActions.ShowError(this, "The update couldn't be installed.\n\n" + error + $"\n\nYou can also download it from {AppInfo.ReleasesUrl}");
     }
 
-    private void UpdateNotes_Click(object sender, RoutedEventArgs e) =>
-        OpenUri(_update?.PageUrl is { Length: > 0 } page ? page : AppInfo.ReleasesUrl);
+    private void UpdateNotes_Click(object sender, RoutedEventArgs e) => App.Instance.OpenUpdatesPage();
 
-    private void UpdateBanner_Close_Click(object sender, RoutedEventArgs e) => UpdateBanner.Visibility = Visibility.Collapsed;
+    private void UpdateBanner_Close_Click(object sender, RoutedEventArgs e)
+    {
+        _bannerClosedFor = App.Instance.AvailableUpdate?.Version;
+        UpdateBanner.Visibility = Visibility.Collapsed;
+    }
 
     // ----- Undo bar (after marking paid or hiding) -----
 

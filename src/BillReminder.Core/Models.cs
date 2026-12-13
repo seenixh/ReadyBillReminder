@@ -257,6 +257,24 @@ public sealed class AppSettings
     /// <summary>Look for a newer release on GitHub about once a day.</summary>
     public bool AutoCheckForUpdates { get; set; } = true;
     public DateTime? LastUpdateCheck { get; set; }
+
+    /// <summary>
+    /// A new version found by the daily check is downloaded, checked and put in with nothing shown, when the PC has been
+    /// left alone and nothing of the app is open, or when the app is exited. Off: it's only announced.
+    /// </summary>
+    public bool InstallUpdatesAutomatically { get; set; } = true;
+
+    /// <summary>A version the user chose to skip ("1.7.0"): no reminders about it, and it's never installed by itself.</summary>
+    public string? SkipVersion { get; set; }
+
+    /// <summary>The version an update's installer was started for, and its process ID: the next start tells whether it went in.</summary>
+    public string? UpdateInstalling { get; set; }
+    public int UpdateInstallerPid { get; set; }
+
+    /// <summary>A version that didn't go in, and when: said once, and tried again by itself a day later.</summary>
+    public string? UpdateFailed { get; set; }
+    public DateTime? UpdateFailedAt { get; set; }
+
     public bool TrayTipDismissed { get; set; }
     public bool TrayRunningTipShown { get; set; }
     public WindowBounds? Window { get; set; }

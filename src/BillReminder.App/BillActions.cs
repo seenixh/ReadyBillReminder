@@ -94,7 +94,12 @@ internal static class BillActions
         Try(owner, () => Service.UnhideBill(bill.Id, skip));
     }
 
-    public static void OpenSettings(Window? owner) => ShowDialog(() => new SettingsWindow(Service), owner);
+    /// <summary>Opens Settings (on its Updates page with <paramref name="updates"/>; one already open goes to that page).</summary>
+    public static void OpenSettings(Window? owner, bool updates = false)
+    {
+        if (updates && _openDialog is SettingsWindow open) open.ShowUpdatesPage();
+        ShowDialog(() => new SettingsWindow(Service, updates), owner);
+    }
 
     public static void UndoLastPayment(Window? owner, Bill bill)
     {

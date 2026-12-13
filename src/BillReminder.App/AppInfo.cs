@@ -12,6 +12,7 @@ internal static class AppInfo
 
     public static string RepoUrl => $"https://github.com/{RepoOwner}/{RepoName}";
     public static string ReleasesUrl => RepoUrl + "/releases";
+    public static string IssuesUrl => RepoUrl + "/issues";
     public static string LatestReleaseApi => $"https://api.github.com/repos/{RepoOwner}/{RepoName}/releases/latest";
 
     public static Version Version { get; } =

@@ -83,7 +83,7 @@ internal sealed class TrayIcon : IDisposable
         {
             if (e.Button == WinForms.MouseButtons.Left) Raise(OpenRequested);
         };
-        _icon.BalloonTipClicked += (_, _) => Raise(OpenRequested);
+        _icon.BalloonTipClicked += (_, _) => Raise(_balloonClick ?? OpenRequested);
 
         _animation = new DispatcherTimer(DispatcherPriority.Normal, _dispatcher) { Interval = TimeSpan.FromMilliseconds(75) };
         _animation.Tick += (_, _) => ShowNextFrame();
@@ -127,9 +127,13 @@ internal sealed class TrayIcon : IDisposable
         _icon.Text = text.Length > 127 ? text[..127] : text;
     }
 
-    public void ShowBalloon(string title, string text, bool warning)
+    /// <summary>What clicking the last message does (null: open the main window).</summary>
+    private Action? _balloonClick;
+
+    public void ShowBalloon(string title, string text, bool warning, Action? onClick = null)
     {
         if (_disposed) return;
+        _balloonClick = onClick;
         _icon.ShowBalloonTip(
             15000,
             title.Length > 63 ? title[..62] + "…" : title,

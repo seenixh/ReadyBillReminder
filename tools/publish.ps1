@@ -3,8 +3,12 @@
 # Output (in .\dist):
 #   ReadyBillReminder.exe                         portable app
 #   ReadyBillReminder-Setup-<version>.exe         installer
-#   ReadyBillReminder-Setup-<version>.exe.sha256  checksum
-# Usage:  powershell -ExecutionPolicy Bypass -File tools\publish.ps1
+#   ReadyBillReminder-Setup-<version>.exe.sha256  checksum (versions before 1.7.0 check it; later ones use GitHub's own)
+# Installed copies update with the installer, stand-alone copies with ReadyBillReminder.exe: attach all three to the
+# GitHub release with these names. -TestInstaller also makes dist\test\ReadyBillReminder-Setup-<version>-TEST.exe, for
+# trying updates without touching a real install (see installer\ReadyBillReminder.iss).
+# Usage:  powershell -ExecutionPolicy Bypass -File tools\publish.ps1 [-TestInstaller]
+param([switch]$TestInstaller)
 $ErrorActionPreference = "Stop"
 $root = Split-Path $PSScriptRoot -Parent
 $dist = Join-Path $root "dist"
@@ -37,6 +41,10 @@ if (-not $iscc) { throw "Inno Setup 6 (ISCC.exe) not found. Install it from http
 
 & $iscc "/DAppVersion=$version" (Join-Path $root "installer\ReadyBillReminder.iss") | Out-Host
 if ($LASTEXITCODE -ne 0) { throw "Building the installer failed." }
+if ($TestInstaller) {
+    & $iscc "/DAppVersion=$version" /DTestBuild "/O$(Join-Path $dist 'test')" (Join-Path $root "installer\ReadyBillReminder.iss") | Out-Host
+    if ($LASTEXITCODE -ne 0) { throw "Building the test installer failed." }
+}
 
 $setup = Join-Path $dist "ReadyBillReminder-Setup-$version.exe"
 $hash = (Get-FileHash $setup -Algorithm SHA256).Hash.ToLowerInvariant()

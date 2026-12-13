@@ -337,6 +337,11 @@ public sealed class BillService
         s.WidgetLeft = mine.WidgetLeft;
         s.WidgetTop = mine.WidgetTop;
         s.LastUpdateCheck = mine.LastUpdateCheck;
+        s.SkipVersion = mine.SkipVersion;
+        s.UpdateInstalling = mine.UpdateInstalling;
+        s.UpdateInstallerPid = mine.UpdateInstallerPid;
+        s.UpdateFailed = mine.UpdateFailed;
+        s.UpdateFailedAt = mine.UpdateFailedAt;
         s.TrayTipDismissed = mine.TrayTipDismissed;
         s.TrayRunningTipShown = mine.TrayRunningTipShown;
         s.ScheduledBackupEnabled = mine.ScheduledBackupEnabled;

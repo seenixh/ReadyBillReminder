@@ -46,7 +46,7 @@ public partial class App : Application
             args.SetObserved();
         };
 
-        _singleInstance = SingleInstance.TryAcquire(InstanceId(DataDirectory), () => Dispatcher.BeginInvoke(ShowMainWindow));
+        _singleInstance = AcquireInstance(InstanceId(DataDirectory), restart: HasArg(e.Args, "--restart"));
         if (_singleInstance is null)
         {
             Shutdown();
@@ -127,64 +127,26 @@ public partial class App : Application
             MessageBox.Show(load.Warning, "Ready Bill Reminder", MessageBoxButton.OK, MessageBoxImage.Warning);
 
         _scheduler.Start();
-        StartUpdateChecks();
+        StartUpdates(e.Args);
     }
 
-    // ----- Updates -----
-
-    internal UpdateService Updates { get; } = new();
-    private DispatcherTimer? _updateTimer;
-    private Version? _announcedUpdate;
-
-    /// <summary>Checks GitHub for a newer release shortly after start-up and then about once a day.</summary>
-    private void StartUpdateChecks()
+    /// <summary>
+    /// The single-instance lock. A restart after an update (--restart) waits up to 20 seconds for the copy it replaces
+    /// to close, instead of handing over to it.
+    /// </summary>
+    private SingleInstance? AcquireInstance(string id, bool restart)
     {
-        Updates.UpdateAvailable += release =>
+        void Show() => Dispatcher.BeginInvoke(ShowMainWindow);
+        if (restart)
         {
-            _mainWindow?.ShowUpdateAvailable(release);
-            if (_announcedUpdate == release.Version) return;
-            _announcedUpdate = release.Version;
-            _tray?.ShowBalloon($"Update available: {AppInfo.Name} {Releases.Normalize(release.Version).ToString(3)}",
-                "Open the app to install it. Your bills and settings are kept.", warning: false);
-        };
-
-        _updateTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(20) };
-        _updateTimer.Tick += async (_, _) =>
-        {
-            _updateTimer.Interval = TimeSpan.FromHours(6);
-            var settings = Service.Settings;
-            if (!settings.AutoCheckForUpdates) return;
-            if (settings.LastUpdateCheck is { } last && DateTime.Now - last < TimeSpan.FromHours(20)) return;
-            var result = await Updates.CheckAsync();
-            if (result.Outcome != UpdateCheckOutcome.Failed)
+            var until = DateTime.UtcNow.AddSeconds(20);
+            while (DateTime.UtcNow < until)
             {
-                settings.LastUpdateCheck = DateTime.Now;
-                Service.Save();
+                if (SingleInstance.TryAcquire(id, Show, signalRunning: false) is { } acquired) return acquired;
+                Thread.Sleep(250);
             }
-        };
-        _updateTimer.Start();
-    }
-
-    /// <summary>Downloads and verifies the update, starts its installer, then closes the app so it can be replaced.</summary>
-    internal async Task<bool> InstallUpdateAsync(ReleaseInfo release, Window? owner, IProgress<double>? progress)
-    {
-        try
-        {
-            var installer = await Updates.DownloadInstallerAsync(release, progress, CancellationToken.None);
-            Log.Info($"Installing update {release.Tag} from {installer}");
-            UpdateService.LaunchInstaller(installer);
-            ExitApp();
-            return true;
         }
-        catch (Exception ex) when (ex is InvalidOperationException or IOException or UnauthorizedAccessException
-                                       or System.Net.Http.HttpRequestException or TaskCanceledException
-                                       or System.ComponentModel.Win32Exception)
-        {
-            Log.Error("Installing the update failed", ex);
-            BillActions.ShowError(owner, "The update couldn't be installed.\n\n" + ex.Message +
-                                          $"\n\nYou can also download it from {AppInfo.ReleasesUrl}");
-            return false;
-        }
+        return SingleInstance.TryAcquire(id, Show);
     }
 
     // ----- Backups and restore -----
@@ -440,7 +402,15 @@ public partial class App : Application
         var message = "Exit Ready Bill Reminder?\n\nWhile it's closed you won't get any bill reminders or tray glow. " +
                       "Missed reminders will show the next time it starts.";
         if (BillActions.Confirm(VisibleMainWindow, message, "Exit Ready Bill Reminder", MessageBoxImage.Question))
-            ExitApp();
+            ExitByUser();
+    }
+
+    /// <summary>Exit chosen by the user (the tray, or closing the window): an update waiting for a quiet moment goes in as it closes.</summary>
+    internal void ExitByUser()
+    {
+        if (_exiting) return;
+        InstallOnExit();
+        ExitApp();
     }
 
     internal void ExitApp()

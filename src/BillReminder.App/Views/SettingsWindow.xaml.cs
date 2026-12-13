@@ -15,12 +15,12 @@ public partial class SettingsWindow : Window
     private bool _saved;
     private bool _loading = true;
 
-    internal SettingsWindow(BillService service)
+    internal SettingsWindow(BillService service, bool openUpdates = false)
     {
         _service = service;
         InitializeComponent();
-        _pages = [GeneralPage, RemindersPage, WidgetPage, AnimationPage, BackupPage, AboutPage];
-        PageList.SelectedIndex = 0;
+        _pages = [GeneralPage, RemindersPage, WidgetPage, AnimationPage, BackupPage, UpdatesPage];
+        PageList.SelectedIndex = openUpdates ? _pages.Length - 1 : 0;
 
         var s = service.Settings;
         _originalTheme = s.Theme;
@@ -67,14 +67,18 @@ public partial class SettingsWindow : Window
         BackupKeepBox.Value = s.BackupsToKeep;
         ShowBackupStatus();
 
-        // About & updates
-        VersionText.Text = $"{AppInfo.Name} version {AppInfo.VersionText}";
-        RepoLinkText.Text = AppInfo.RepoUrl.Replace("https://", "");
+        // Updates
+        VersionText.Text = $"Version {Updates.CurrentText}";
         AutoUpdateBox.IsChecked = s.AutoCheckForUpdates;
-        UpdateStatusText.Text = s.LastUpdateCheck is { } last
-            ? $"Last checked {BillText.ShortDate(DateOnly.FromDateTime(last), service.Today)} at {BillText.Time(TimeOnly.FromDateTime(last))}."
-            : "Not checked yet.";
-        if (App.Instance.Updates.Available is { } available) ShowAvailable(available);
+        AutoInstallBox.IsChecked = s.InstallUpdatesAutomatically;
+        UpdateStatusText.Text = s.LastUpdateCheck is { } last ? $"Last checked {When(last)}." : "Not checked yet.";
+        ShowUpdate();
+        App.Instance.UpdateChanged += ShowUpdate;
+        Closed += (_, _) =>
+        {
+            App.Instance.UpdateChanged -= ShowUpdate;
+            _downloading?.Cancel(); // closing the window stops a download
+        };
 
         // Don't grow taller than the screen; the page scrolls instead.
         MaxHeight = SystemParameters.WorkArea.Height - 40;
@@ -149,6 +153,7 @@ public partial class SettingsWindow : Window
                 s.LastBackupAttemptAt = null;
             }
             s.AutoCheckForUpdates = AutoUpdateBox.IsChecked == true;
+            s.InstallUpdatesAutomatically = AutoInstallBox.IsChecked == true;
             if (WidgetSizeBox.SelectedIndex >= 0) s.WidgetSize = (WidgetSize)WidgetSizeBox.SelectedIndex;
             s.DefaultRemindTime = time;
             s.DefaultRemindDaysBefore = DaysBox.Value;
@@ -160,6 +165,7 @@ public partial class SettingsWindow : Window
 
         App.Instance.ApplyStartupRegistration();
         App.Instance.CheckRemindersNow();
+        App.Instance.RaiseUpdateChanged(); // the update switches decide whether the main window's bar shows
         if (backupNow) _ = App.Instance.RunBackupAsync(_backupFolder!, BackupKeepBox.Value, scheduled: true);
         DialogResult = true;
     }
@@ -182,6 +188,8 @@ public partial class SettingsWindow : Window
     private readonly StackPanel[] _pages;
 
     private void ShowPage(StackPanel page) => PageList.SelectedIndex = Array.IndexOf(_pages, page);
+
+    internal void ShowUpdatesPage() => ShowPage(UpdatesPage);
 
     private void PageList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
@@ -420,63 +428,141 @@ public partial class SettingsWindow : Window
         ThemeManager.Apply(SelectedTheme); // live preview
     }
 
-    // ----- About & updates -----
+    // ----- Updates -----
 
-    private ReleaseInfo? _available;
+    private CancellationTokenSource? _downloading;
 
-    private void ShowAvailable(ReleaseInfo release)
+    /// <summary>"today at 3:04 PM", "yesterday at …" or "Mon, Dec 8 at …".</summary>
+    private string When(DateTime t)
     {
-        _available = release;
-        UpdateStatusText.Text = $"Version {Releases.Normalize(release.Version).ToString(3)} is available. Your bills and settings are kept.";
-        InstallUpdateButton.Visibility = release.Installer is null ? Visibility.Collapsed : Visibility.Visible;
+        var day = DateOnly.FromDateTime(t);
+        var today = _service.Today;
+        string date = day == today ? "today" : day == today.AddDays(-1) ? "yesterday" : BillText.ShortDate(day, today);
+        return $"{date} at {BillText.Time(TimeOnly.FromDateTime(t))}";
+    }
+
+    /// <summary>The card about the newer release: shown when there is one, with what's new and how it goes in.</summary>
+    private void ShowUpdate()
+    {
+        var app = App.Instance;
+        var s = _service.Settings;
+        if (app.AvailableUpdate is not { } u || u.Version <= Updates.Current)
+        {
+            UpdateCard.Visibility = Visibility.Collapsed;
+            return;
+        }
+        UpdateTitle.Text = $"Version {u.VersionText} is available";
+        UpdateNotes.Text = Releases.PlainNotes(u.Notes);
+        string how = Updates.FileFor(u) is null
+            ? "This release has nothing this copy can update with. The release page has its downloads."
+            : Updates.UsesInstaller(u)
+                ? "Downloads the new installer from GitHub, checks it and runs it (it shows its progress), then Ready Bill Reminder starts again."
+                : $"Downloads the new {Releases.ProgramName} from GitHub, checks it, swaps it in and restarts.";
+        how += " Your bills and settings are kept.";
+        if (u.VersionText == s.UpdateFailed)
+            how += " It couldn't be installed last time" + (s.InstallUpdatesAutomatically ? ", and tries again by itself a day later." : ".");
+        else if (app.UpdateWaiting)
+            how += " It's downloaded already, and goes in by itself the next time the PC is left alone for a few minutes with Ready Bill Reminder's " +
+                   "windows closed, or when you exit Ready Bill Reminder.";
+        UpdateHow.Text = how;
+        SkipUpdateButton.Visibility = app.Skipped(u) ? Visibility.Collapsed : Visibility.Visible;
+        UpdateCard.Visibility = Visibility.Visible;
     }
 
     private async void CheckUpdates_Click(object sender, RoutedEventArgs e)
     {
         CheckUpdatesButton.IsEnabled = false;
-        UpdateStatusText.Text = "Checking GitHub for updates…";
-        var result = await App.Instance.Updates.CheckAsync();
-        CheckUpdatesButton.IsEnabled = true;
-
-        switch (result.Outcome)
+        UpdateStatusText.Text = "Asking GitHub…";
+        try
         {
-            case UpdateCheckOutcome.UpdateAvailable:
-                ShowAvailable(result.Release!);
-                break;
-            case UpdateCheckOutcome.UpToDate:
-                UpdateStatusText.Text = $"You have the latest version ({AppInfo.VersionText}).";
-                break;
-            case UpdateCheckOutcome.NoReleases:
-                UpdateStatusText.Text = "No releases have been published on GitHub yet.";
-                break;
-            default:
-                UpdateStatusText.Text = result.Error ?? "The update check failed.";
-                break;
+            var u = await App.Instance.CheckForUpdatesAsync(quiet: false);
+            UpdateStatusText.Text = u is null ? ""
+                : u.Version > Updates.Current ? $"Version {u.VersionText} is available."
+                : $"This is the newest version (checked {When(DateTime.Now)}).";
         }
-
-        if (result.Outcome != UpdateCheckOutcome.Failed)
+        catch (Exception ex) when (ex is UpdateException or OperationCanceledException or IOException or System.Net.Http.HttpRequestException)
         {
-            _service.Settings.LastUpdateCheck = DateTime.Now;
-            _service.Save();
+            UpdateStatusText.Text = ex.Message;
         }
+        finally
+        {
+            CheckUpdatesButton.IsEnabled = _downloading is null;
+        }
+    }
+
+    private void ReleasePage_Click(object sender, RoutedEventArgs e) =>
+        MainWindow.OpenUri(App.Instance.AvailableUpdate?.PageUrl is { Length: > 0 } page ? page : AppInfo.ReleasesUrl + "/latest");
+
+    private void SkipUpdate_Click(object sender, RoutedEventArgs e)
+    {
+        if (App.Instance.AvailableUpdate is not { } u) return;
+        _service.Settings.SkipVersion = u.VersionText;
+        _service.Save();
+        App.Instance.RaiseUpdateChanged();
+        UpdateStatusText.Text = $"No more reminders about version {u.VersionText}. It stays here if you change your mind.";
     }
 
     private async void InstallUpdate_Click(object sender, RoutedEventArgs e)
     {
-        if (_available is not { } release) return;
-        InstallUpdateButton.IsEnabled = false;
-        CheckUpdatesButton.IsEnabled = false;
-        var progress = new Progress<double>(p => UpdateStatusText.Text = $"Downloading the update… {p:P0}");
-        _saved = true; // keep any theme being previewed
-        if (!await App.Instance.InstallUpdateAsync(release, this, progress))
+        if (_downloading is { } running)
         {
-            InstallUpdateButton.IsEnabled = true;
-            CheckUpdatesButton.IsEnabled = true;
+            running.Cancel(); // the button says Cancel while downloading
+            return;
+        }
+        if (App.Instance.AvailableUpdate is not { } u) return;
+        if (Updates.FileFor(u) is null)
+        {
+            MainWindow.OpenUri(u.PageUrl is { Length: > 0 } page ? page : AppInfo.ReleasesUrl);
+            return;
+        }
+
+        var downloading = new CancellationTokenSource();
+        _downloading = downloading;
+        InstallUpdateButton.Content = "Cancel";
+        CheckUpdatesButton.IsEnabled = false;
+        UpdateProgress.Value = 0;
+        UpdateProgress.Visibility = Visibility.Visible;
+        ShowUpdateProblem(null);
+        try
+        {
+            _saved = true; // keep a theme being previewed: the app restarts with what's saved
+            string? error = await App.Instance.DownloadAndInstallAsync(u, new Progress<double>(v => UpdateProgress.Value = v), downloading.Token);
+            if (error != null) ShowUpdateProblem(error); // otherwise the app is restarting into the new version
+        }
+        catch (OperationCanceledException)
+        {
+            ShowUpdateProblem("The download was canceled.");
+        }
+        catch (Exception ex) when (ex is UpdateException or IOException or UnauthorizedAccessException)
+        {
+            Log.Error("Installing the update failed", ex);
+            ShowUpdateProblem(ex.Message);
+        }
+        finally
+        {
             _saved = false;
+            _downloading = null;
+            downloading.Dispose();
+            if (!App.Instance.IsExiting)
+            {
+                InstallUpdateButton.Content = "Download and install";
+                CheckUpdatesButton.IsEnabled = true;
+                UpdateProgress.Visibility = Visibility.Collapsed;
+            }
         }
     }
 
+    private void ShowUpdateProblem(string? text)
+    {
+        UpdateProblem.Text = text ?? "";
+        UpdateProblem.Visibility = text is null ? Visibility.Collapsed : Visibility.Visible;
+    }
+
     private void RepoLink_Click(object sender, RoutedEventArgs e) => MainWindow.OpenUri(AppInfo.RepoUrl);
+
+    private void ReleasesLink_Click(object sender, RoutedEventArgs e) => MainWindow.OpenUri(AppInfo.ReleasesUrl);
+
+    private void IssuesLink_Click(object sender, RoutedEventArgs e) => MainWindow.OpenUri(AppInfo.IssuesUrl);
 
     private void WidgetBox_Changed(object sender, RoutedEventArgs e)
     {

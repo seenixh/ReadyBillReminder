@@ -17,13 +17,17 @@ internal sealed class SingleInstance : IDisposable
         _registration = registration;
     }
 
-    /// <summary>Returns null (after asking the running copy to show itself) if another copy is running.</summary>
-    public static SingleInstance? TryAcquire(string id, Action onShowRequested)
+    /// <summary>
+    /// Returns null if another copy is running, after asking it to show itself (unless <paramref name="signalRunning"/>
+    /// is false: a restart waiting for the old copy to close).
+    /// </summary>
+    public static SingleInstance? TryAcquire(string id, Action onShowRequested, bool signalRunning = true)
     {
         var mutex = new Mutex(initiallyOwned: true, $@"Local\{id}.instance", out bool createdNew);
         if (!createdNew)
         {
             mutex.Dispose();
+            if (!signalRunning) return null;
             try
             {
                 using var existing = EventWaitHandle.OpenExisting($@"Local\{id}.show");

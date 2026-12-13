@@ -44,7 +44,9 @@ A portable `ReadyBillReminder.exe` is also attached to each release; it is a sin
 
 ### Updates
 
-The app checks GitHub for a new release about once a day (Settings › **About & updates**, where you can also check right away or turn this off). When one is available it says so in the tray and with an **Install update** bar in the main window. Installing downloads the new installer, verifies its SHA-256 checksum against the one published with the release, closes the app, updates it, and starts it again. Your bills and settings are kept.
+The app checks GitHub for a new release about once a day. Settings › **Updates** shows your version and when it last checked; you can check right away there, read what's new, and download and install a new version with one click, or skip it.
+
+With **Install updates by themselves** on (the default), a new version is downloaded in the background and checked: its size and SHA-256 must match what GitHub published for it, and it must be a newer Ready Bill Reminder. It then goes in with nothing shown, either once the PC has been left alone for a few minutes with no Ready Bill Reminder window open or when you exit the app. The app comes back in the tray, and the desktop widget returns. If an update ever doesn't go in, the app says so once and tries again by itself a day later. With the setting off, a message in the tray and a bar in the main window tell you about a new version, and nothing is downloaded until you choose to. An installed copy updates with the release's installer; the portable `ReadyBillReminder.exe` replaces itself. Your bills and settings are kept either way.
 
 The update check is a plain, anonymous request to the public GitHub API; nothing about you or your bills is sent.
 
@@ -69,7 +71,7 @@ The update check is a plain, anonymous request to the public GitHub API; nothing
 | Celebrate a payment | **Settings › Paid animation**: tick **Play an animation when I mark a bill paid**, then pick one: Confetti, Fireworks, Coin shower, "Paid" stamp, Balloons, Check mark, or Surprise me (a different one each time). **Speed**: Normal, Fast (1.5×) or Faster (2×). **Where**: Full screen, or Only inside the app or widget (just the window you marked it paid in: the main window, the widget or the reminder pop-up). Tick **Play a sound with it** for its matching sound (cannon pops and a party horn, whistling rockets and bangs, a cash register and clinking coins, a stamp's thud, a little chime tune, a "ding-ding"). **Preview** plays it right away with the options chosen. Clicks always go straight through it. |
 | Back up automatically | **Settings › Backup & data**: tick **Back up my data automatically every day**, **Choose…** a folder (another drive or a synced folder such as OneDrive is safest), set the time, and how many backups to keep (30 by default; older ones are deleted). The first backup is made as soon as you save. If the PC is off or asleep at backup time, it backs up when it's back. If a backup fails (say, an unplugged drive), the tray says so and it tries again every hour. **Back up now** makes one on the spot. |
 | Export, or move to another PC | In **Settings › Backup & data**, **Export data…** saves your bills, payment history and settings to one file. **Restore from file…** loads an export, a backup or a `bills.json` in place of what's in the app. It asks first and saves your current data as a copy in the data folder. Window positions and the backup settings of the PC you restore on are kept. |
-| Find a setting | **Settings** (the gear in the main window, or the tray menu) has six pages, listed on the left: **General** (theme, start-up, tray), **Reminders**, **Desktop widget**, **Paid animation**, **Backup & data**, and **About & updates**. Ctrl+Tab goes to the next page. Nothing changes until you click **Save** (the theme previews right away; **Cancel** puts it back). |
+| Find a setting | **Settings** (the gear in the main window, or the tray menu) has six pages, listed on the left: **General** (theme, start-up, tray), **Reminders**, **Desktop widget**, **Paid animation**, **Backup & data**, and **Updates**. Ctrl+Tab goes to the next page. Nothing changes until you click **Save** (the theme previews right away; **Cancel** puts it back). |
 | Change the look | **Settings › General › Theme**: Light, Light grey, Medium grey, Dark grey, Dark, or Black & gold. The change shows as soon as you pick one; **Cancel** puts the old theme back. |
 
 ## Why the reminders can be trusted
@@ -105,11 +107,13 @@ dotnet run --project src\BillReminder.App -- --data-dir .\sample-data   # try it
 
 `--data-dir <folder>` runs a separate copy with its own data, and it never registers itself to start with Windows, which makes it handy for testing. `--tray` starts hidden in the tray.
 
+To try updates without touching a real install, build a test installer (`tools\publish.ps1 -TestInstaller`, or `ISCC.exe /DAppVersion=<v> /DTestBuild installer\ReadyBillReminder.iss`). It installs as "Ready Bill Reminder Test", adds no startup entry, and starts the app only for a `/DATADIR="<folder>"` test copy. A copy with `--data-dir` also reads `READYBILL_TEST_API` (a stand-in for GitHub's latest-release URL, such as a local server on 127.0.0.1), `READYBILL_TEST_VERSION` (the version it acts as) and `READYBILL_TEST_QUICK=1` (checks and quiet moments in seconds instead of hours and minutes). These are ignored without `--data-dir`.
+
 ### Making a release
 
 1. Bump `<Version>` in `src/BillReminder.App/BillReminder.App.csproj`.
 2. Run `tools\publish.ps1`.
-3. Create a GitHub release tagged `v<version>` and attach the three files from `dist\`: `ReadyBillReminder-Setup-<version>.exe`, its `.sha256`, and `ReadyBillReminder.exe`. Installed copies pick it up within a day.
+3. Create a GitHub release tagged `v<version>` and attach the three files from `dist\`: `ReadyBillReminder-Setup-<version>.exe`, its `.sha256`, and `ReadyBillReminder.exe`, with those names (installed copies update with the installer, portable ones with the `.exe`, and versions before 1.7.0 check the `.sha256`). Copies pick it up within a day.
 
 ### Icon
 
