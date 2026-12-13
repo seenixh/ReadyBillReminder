@@ -37,6 +37,13 @@ public sealed class JsonDataStore : IDataStore
         AllowTrailingCommas = true,
     };
 
+    /// <summary>
+    /// The JSON in a file's bytes, without the UTF-8 byte-order mark some editors (and PowerShell 5.1) put first, which
+    /// the JSON reader would otherwise refuse.
+    /// </summary>
+    internal static ReadOnlyMemory<byte> WithoutBom(byte[] bytes) =>
+        bytes.AsMemory(bytes.AsSpan().StartsWith((ReadOnlySpan<byte>)[0xEF, 0xBB, 0xBF]) ? 3 : 0);
+
     private enum ReadOutcome
     {
         Ok,
@@ -201,7 +208,7 @@ public sealed class JsonDataStore : IDataStore
 
             try
             {
-                var parsed = JsonSerializer.Deserialize<AppData>(bytes, JsonOptions);
+                var parsed = JsonSerializer.Deserialize<AppData>(WithoutBom(bytes).Span, JsonOptions);
                 if (parsed is null) return ReadOutcome.Corrupt;
                 parsed.Normalize();
                 data = parsed;

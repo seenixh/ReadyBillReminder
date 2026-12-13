@@ -5,7 +5,7 @@ A compact Windows bill reminder that lives in the system tray. It glows when a b
 **GitHub:** https://github.com/seenixh/ReadyBillReminder · **Download:** [latest release](https://github.com/seenixh/ReadyBillReminder/releases/latest)
 
 - **Left pane:** **Due now** (bills whose reminder has started, plus anything due today or overdue) with a **Pay** button. Below it, **Upcoming**: each bill shows "Due in N days · date", plus "Paid $X on date" if it was paid in the last month. It sorts by date due, date paid, or name, and the button next to the sort flips the order. Drag the divider to resize the left side; double-click it to reset.
-- **Right pane:** a month calendar with every bill on its due date: paid (✓ green), due or overdue (amber/red), and future repeats (grey).
+- **Right pane:** a month calendar with every bill on its due date: paid (✓ green), due or overdue (amber/red), and future repeats (gray).
 - **Tray:** minimize or close the window and it keeps running in the tray. The icon pulses **amber** when bills are due and **red** when one is overdue. Right-click it and choose **Dismiss glow**.
 - **Desktop widget:** a small **Bills due** card on the desktop, with the bills due in the next 30 days and a mini calendar.
 - **A little celebration:** optionally, confetti, fireworks or another short animation (with its own sound, if you like) plays each time you mark a bill paid.
@@ -72,7 +72,7 @@ The update check is a plain, anonymous request to the public GitHub API; nothing
 | Back up automatically | **Settings › Backup & data**: tick **Back up my data automatically every day**, **Choose…** a folder (another drive or a synced folder such as OneDrive is safest), set the time, and how many backups to keep (30 by default; older ones are deleted). The first backup is made as soon as you save. If the PC is off or asleep at backup time, it backs up when it's back. If a backup fails (say, an unplugged drive), the tray says so and it tries again every hour. **Back up now** makes one on the spot. |
 | Export, or move to another PC | In **Settings › Backup & data**, **Export data…** saves your bills, payment history and settings to one file. **Restore from file…** loads an export, a backup or a `bills.json` in place of what's in the app. It asks first and saves your current data as a copy in the data folder. Window positions and the backup settings of the PC you restore on are kept. |
 | Find a setting | **Settings** (the gear in the main window, or the tray menu) has six pages, listed on the left: **General** (theme, start-up, tray), **Reminders**, **Desktop widget**, **Paid animation**, **Backup & data**, and **Updates**. Ctrl+Tab goes to the next page. Nothing changes until you click **Save** (the theme previews right away; **Cancel** puts it back). |
-| Change the look | **Settings › General › Theme**: Light, Light grey, Medium grey, Dark grey, Dark, or Black & gold. The change shows as soon as you pick one; **Cancel** puts the old theme back. |
+| Change the look | **Settings › General › Theme**: Light, Light gray, Medium gray, Dark gray, Dark, or Black & gold. The change shows as soon as you pick one; **Cancel** puts the old theme back. |
 
 ## Why the reminders can be trusted
 

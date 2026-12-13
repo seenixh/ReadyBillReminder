@@ -121,6 +121,17 @@ public sealed class DataFileTests : IDisposable
     }
 
     [Fact]
+    public void A_file_saved_with_a_byte_order_mark_can_be_restored()
+    {
+        var path = Path.Combine(_dir, "edited.json");
+        DataFiles.Write(Sample(), path);
+        File.WriteAllBytes(path, [0xEF, 0xBB, 0xBF, .. File.ReadAllBytes(path)]);
+
+        var data = DataFiles.Read(path);
+        Assert.Equal(["Electric", "Rent"], data.Bills.Select(b => b.Name));
+    }
+
+    [Fact]
     public void The_apps_own_bills_file_can_be_restored_too()
     {
         new JsonDataStore(_dir).Save(Sample());

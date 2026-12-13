@@ -83,7 +83,7 @@ internal static class Program
         using (var dc = visual.RenderOpen())
         {
             dc.DrawRectangle(Brushes.White, null, new Rect(0, 0, width, height + 40));
-            dc.DrawText(Label($"{title}: loudness (grey = animation running)", 13), new Point(6, 4));
+            dc.DrawText(Label($"{title}: loudness (gray = animation running)", 13), new Point(6, 4));
             dc.DrawRectangle(new SolidColorBrush(Color.FromRgb(0xEE, 0xEE, 0xEE)), null, new Rect(10, 26, duration * pxPerSecond, height));
             int step = SoundSynth.SampleRate / 100;
             for (int i = 0; i * step < samples.Length; i++)

@@ -89,7 +89,7 @@ public static class DataFiles
     /// </summary>
     public static AppData Read(string path)
     {
-        var bytes = File.ReadAllBytes(path);
+        var bytes = JsonDataStore.WithoutBom(File.ReadAllBytes(path));
         AppData? data;
         try
         {
@@ -107,7 +107,7 @@ public static class DataFiles
                 }
             }
 
-            data = JsonSerializer.Deserialize<AppData>(bytes, JsonDataStore.JsonOptions);
+            data = JsonSerializer.Deserialize<AppData>(bytes.Span, JsonDataStore.JsonOptions);
         }
         catch (Exception ex) when (ex is JsonException or NotSupportedException or ArgumentException or FormatException)
         {

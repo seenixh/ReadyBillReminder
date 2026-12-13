@@ -143,7 +143,7 @@ internal static class ThemePalettes
             ["ProjectedFg"] = "#475569", ["ProjectedBg"] = "#EEF1F5", ["PaidFg"] = "#15803D", ["PaidBg"] = "#DCF5E3",
             ["UnpaidDot"] = "#2563EB", ["PaidDot"] = "#111111",
         }),
-        Build(AppTheme.LightGrey, "Light grey", false, new()
+        Build(AppTheme.LightGrey, "Light gray", false, new()
         {
             ["WindowBg"] = "#D9DCE1", ["CardBg"] = "#EAECEF", ["CardBorder"] = "#C6CAD1", ["GridLine"] = "#D0D4DA",
             ["TextPrimary"] = "#1B1F24", ["TextSecondary"] = "#454C56", ["TextMuted"] = "#899099",
@@ -157,7 +157,7 @@ internal static class ThemePalettes
             ["ProjectedFg"] = "#454C56", ["ProjectedBg"] = "#DDE0E5", ["PaidFg"] = "#13733A", ["PaidBg"] = "#CEE9D6",
             ["UnpaidDot"] = "#2563EB", ["PaidDot"] = "#111111",
         }),
-        Build(AppTheme.MediumGrey, "Medium grey", false, new()
+        Build(AppTheme.MediumGrey, "Medium gray", false, new()
         {
             ["WindowBg"] = "#9EA3AA", ["CardBg"] = "#B8BCC2", ["CardBorder"] = "#8C9199", ["GridLine"] = "#A4A9B0",
             ["TextPrimary"] = "#0E1115", ["TextSecondary"] = "#2A3039", ["TextMuted"] = "#58606A",
@@ -171,7 +171,7 @@ internal static class ThemePalettes
             ["ProjectedFg"] = "#2A3039", ["ProjectedBg"] = "#A8ADB4", ["PaidFg"] = "#0F5A2B", ["PaidBg"] = "#A9D4B6",
             ["UnpaidDot"] = "#1D4ED8", ["PaidDot"] = "#000000",
         }),
-        Build(AppTheme.DarkGrey, "Dark grey", true, new()
+        Build(AppTheme.DarkGrey, "Dark gray", true, new()
         {
             ["WindowBg"] = "#2B2D31", ["CardBg"] = "#36393F", ["CardBorder"] = "#474A51", ["GridLine"] = "#42454C",
             ["TextPrimary"] = "#E8EAED", ["TextSecondary"] = "#B4B8BF", ["TextMuted"] = "#80858E",

@@ -171,6 +171,23 @@ public sealed class StorageTests : IDisposable
         Assert.NotNull(bill.Reminder);
         Assert.NotNull(result.Data.Settings);
     }
+
+    [Fact]
+    public void A_file_saved_with_a_byte_order_mark_still_loads()
+    {
+        // Some editors (and PowerShell 5.1) start a UTF-8 file with a byte-order mark.
+        Directory.CreateDirectory(_dir);
+        File.WriteAllText(Path.Combine(_dir, JsonDataStore.FileName),
+            """{ "Bills": [ { "Name": "Gym", "DueDate": "2026-12-10" } ], "Settings": { "Theme": "DarkGrey" } }""",
+            new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
+
+        var result = new JsonDataStore(_dir).Load();
+        Assert.Null(result.Warning);
+        Assert.False(result.Recovered);
+        Assert.Equal("Gym", Assert.Single(result.Data.Bills).Name);
+        Assert.Equal(AppTheme.DarkGrey, result.Data.Settings.Theme);
+        Assert.Empty(Directory.GetFiles(_dir, "bills.unreadable-*"));
+    }
 }
 
 public class TextTests
