@@ -295,6 +295,12 @@
                                      VerticalAlignment="Center" Padding="0" Foreground="{DynamicResource TextSecondary}"
                                      AutomationProperties.Name="Data file location" />
                         </DockPanel>
+
+                        <TextBlock Text="Logs" Style="{StaticResource GroupTitle}" Margin="0,22,0,8" />
+                        <Button Content="Save logs…" Style="{StaticResource BaseButton}" Click="SaveLogs_Click" HorizontalAlignment="Left" />
+                        <TextBlock x:Name="LogsStatusText" Style="{StaticResource Hint}" Margin="0,8,0,0" Visibility="Collapsed" />
+                        <TextBlock Style="{StaticResource Hint}" Margin="0,8,0,0"
+                                   Text="Saves what went wrong and what the app was doing as one text file, where you choose. Personal details such as names, addresses and folders are masked, and your bills' names and amounts are never in it." />
                     </StackPanel>
 
                     <!-- ===== Updates ===== -->

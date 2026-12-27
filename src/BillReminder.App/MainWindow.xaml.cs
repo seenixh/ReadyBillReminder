@@ -541,7 +541,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex) when (ex is UpdateException or OperationCanceledException or IOException or UnauthorizedAccessException)
         {
-            Log.Error("Installing the update failed", ex);
+            Log.Warn("Installing the update failed", ex);
             error = ex.Message;
         }
         _installingUpdate = false;

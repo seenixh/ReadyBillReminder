@@ -17,6 +17,7 @@ public partial class App : Application
     private ReminderPopup? _popup;
     private DesktopWidget? _widget;
     private bool _exiting;
+    private bool _logging;
 
     public static App Instance => (App)Current;
 
@@ -36,10 +37,14 @@ public partial class App : Application
 
         DataDirectory = ResolveDataDirectory(e.Args, out bool custom);
         IsCustomDataDirectory = custom;
+        Updates.TestMode = IsCustomDataDirectory;
         Log.Initialize(DataDirectory);
 
         DispatcherUnhandledException += OnDispatcherUnhandledException;
-        AppDomain.CurrentDomain.UnhandledException += (_, args) => Log.Error("Unhandled exception", args.ExceptionObject as Exception);
+        // Errors in the tray icon and its menu, which Windows Forms would otherwise show in a window of its own.
+        System.Windows.Forms.Application.ThreadException += (_, args) => OnUnexpectedError("Unexpected error in the tray icon", args.Exception);
+        AppDomain.CurrentDomain.UnhandledException += (_, args) =>
+            Log.Error(args.IsTerminating ? "Crashed" : "Unhandled exception", args.ExceptionObject as Exception);
         TaskScheduler.UnobservedTaskException += (_, args) =>
         {
             Log.Error("Unobserved task exception", args.Exception);
@@ -52,6 +57,10 @@ public partial class App : Application
             Shutdown();
             return;
         }
+
+        bool startInTray = HasArg(e.Args, "--tray");
+        _logging = true;
+        Log.Started($"{(Updates.Installed ? "installed" : "portable")}, {(startInTray ? "in the tray" : "with its window")}");
 
         var store = new JsonDataStore(DataDirectory);
         LoadResult load;
@@ -74,7 +83,7 @@ public partial class App : Application
 
             // Never start without the real bills: it would look like they were gone, and a later save could
             // overwrite them with an empty list.
-            Log.Error("Bills couldn't be reached: " + load.Blocked, null);
+            Log.Warn("Bills couldn't be reached: " + load.Blocked);
             var answer = MessageBox.Show(
                 "Ready Bill Reminder can't open your bills right now, so it hasn't started. Your bills are safe.\n\n" +
                 load.Blocked + "\n\n" +
@@ -93,7 +102,8 @@ public partial class App : Application
         Service.SaveFailed += (_, ex) => Dispatcher.BeginInvoke(() => OnSaveFailed(ex));
         Service.Changed += (_, _) => OnServiceChanged();
         if (load.Recovered) Service.Save();
-        Log.Info($"Started with {Service.Bills.Count} bill(s). Data: {store.DataPath}");
+        if (load.Warning is not null) Log.Warn(load.Warning.ReplaceLineEndings(" "));
+        Log.Info($"Loaded {Service.Bills.Count} bill(s)");
 
         ThemeManager.Initialize(Service.Settings.Theme);
         ThemeManager.ThemeChanged += () =>
@@ -119,7 +129,6 @@ public partial class App : Application
         _scheduler.Checked += OnRemindersChecked;
         _scheduler.Checked += _ => RunScheduledBackupIfDue();
 
-        bool startInTray = e.Args.Any(a => a.Equals("--tray", StringComparison.OrdinalIgnoreCase));
         if (!startInTray) ShowMainWindow();
         SyncWidget();
 
@@ -184,7 +193,7 @@ public partial class App : Application
             settings.LastBackupAttemptAt = now;
             settings.LastBackupError = null;
             Service.Save();
-            Log.Info($"Backup saved: {path}");
+            Log.Info(scheduled ? "Daily backup saved" : "Backup saved");
             if (_backupFailureAnnounced) ShowTrayTip("Backups are working again", $"Your data was backed up to {folder}.");
             _backupFailureAnnounced = false;
             return (path, null);
@@ -195,7 +204,7 @@ public partial class App : Application
             settings.LastBackupAttemptAt = now;
             settings.LastBackupError = ex.Message;
             Service.Save();
-            Log.Error($"Backup to {folder} failed", ex);
+            Log.Warn(scheduled ? "The daily backup failed" : "The backup failed", ex);
             if (scheduled && !_backupFailureAnnounced)
             {
                 _backupFailureAnnounced = true;
@@ -214,7 +223,7 @@ public partial class App : Application
     /// Replaces everything with data restored from an export or backup, after saving what's there now as a copy in the
     /// data folder. Returns why it couldn't, or null when it's done.
     /// </summary>
-    internal string? RestoreData(AppData restored, string sourcePath)
+    internal string? RestoreData(AppData restored)
     {
         var copy = Path.Combine(DataDirectory, $"bills.before-restore-{DateTime.Now:yyyyMMdd-HHmmss}.json");
         try
@@ -228,7 +237,7 @@ public partial class App : Application
         }
 
         Service.ReplaceData(restored);
-        Log.Info($"Restored {Service.Bills.Count} bill(s) from {sourcePath}. The previous data was saved as {copy}");
+        Log.Info($"Restored {Service.Bills.Count} bill(s) from a file. The previous data was saved as {Path.GetFileName(copy)}");
 
         ThemeManager.Apply(Service.Settings.Theme);
         ApplyStartupRegistration();
@@ -331,7 +340,8 @@ public partial class App : Application
         _widget?.Refresh();
 
         if (notices.Count == 0) return;
-        Log.Info("Reminder shown: " + string.Join(", ", notices.Select(n => $"{n.Bill.Name} (due {n.Bill.DueDate:yyyy-MM-dd}, {n.Status})")));
+        // Which bills they are stays out of the log.
+        Log.Info($"Reminder shown for {notices.Count} bill(s): " + string.Join(", ", notices.Select(n => $"due {n.Bill.DueDate:yyyy-MM-dd} ({n.Status})")));
 
         var (title, text) = DescribeNotices(notices);
         _tray?.ShowBalloon(title, text, warning: notices.Any(n => n.Status is BillStatus.Overdue or BillStatus.DueToday));
@@ -417,7 +427,7 @@ public partial class App : Application
     {
         if (_exiting) return;
         _exiting = true;
-        Log.Info("Exiting");
+        Log.Info(LogFile.ExitingText);
 
         _scheduler?.Dispose();
         _popup?.Close();
@@ -432,7 +442,7 @@ public partial class App : Application
 
     protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
     {
-        Log.Info($"Windows session ending ({e.ReasonSessionEnding})");
+        Log.Info($"{LogFile.SessionEndingText} ({e.ReasonSessionEnding})");
         _mainWindow?.SaveBounds();
         Service?.Save();
         _tray?.Dispose();
@@ -443,17 +453,24 @@ public partial class App : Application
     {
         _scheduler?.Dispose();
         _tray?.Dispose(); // never leave a ghost icon in the tray
+        if (_logging && !_exiting) Log.Info(LogFile.ExitingText); // closed before it got going
         base.OnExit(e);
     }
 
     private void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
     {
         // Stay alive: a crashed reminder app is worse than a glitch.
-        Log.Error("Unexpected error", e.Exception);
         e.Handled = true;
+        OnUnexpectedError("Unexpected error", e.Exception);
+    }
+
+    private static void OnUnexpectedError(string what, Exception ex)
+    {
+        Log.Error(what, ex);
         try
         {
-            MessageBox.Show("Something unexpected went wrong, but Ready Bill Reminder is still running.\n\n" + e.Exception.Message,
+            MessageBox.Show("Something unexpected went wrong, but Ready Bill Reminder is still running.\n\n" + ex.Message +
+                            "\n\nThe details are in the log: Settings › Backup & data › Save logs…",
                 "Ready Bill Reminder", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
         catch

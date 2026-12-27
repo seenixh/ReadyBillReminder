@@ -155,7 +155,7 @@ internal static class CelebrationSound
             // Windows reads the sound from this memory while it plays, so it stays pinned until the next one.
             _playing = GCHandle.Alloc(wav, GCHandleType.Pinned);
             if (!PlaySound(_playing.AddrOfPinnedObject(), 0, SndAsync | SndNoDefault | SndMemory))
-                Log.Info("The paid animation's sound couldn't be played (is a sound device connected?)");
+                Log.Warn("The paid animation's sound couldn't be played (is a sound device connected?)");
         }
         catch (Exception ex)
         {

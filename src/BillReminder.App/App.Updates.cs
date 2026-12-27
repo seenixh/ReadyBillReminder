@@ -27,7 +27,6 @@ public partial class App
     /// <summary>The start's part in updates: tidy up after one, tell how the last one went, and start the daily checks.</summary>
     private void StartUpdates(string[] args)
     {
-        Updates.TestMode = IsCustomDataDirectory;
         bool updated = HasArg(args, "--updated");
         bool silently = HasArg(args, "--silent");
         CleanUpAfterUpdate();
@@ -85,7 +84,7 @@ public partial class App
         if (outcome != UpdateRecord.Outcome.NotInstalled) return false;
 
         string text = Releases.Text(wanted!);
-        Log.Info($"Update {text} didn't go in; the installer's log is in {Updates.Folder}");
+        Log.Warn($"Update {text} didn't go in; the installer's log is in {Updates.Folder}");
         if (tell && !toldBefore)
             _tray?.ShowBalloon("Not updated", $"{AppInfo.Name} {text} couldn't be installed, so you still have {Updates.CurrentText}. " +
                                               "It tries again tomorrow. Click to install it now.", warning: true, OpenUpdatesPage);
@@ -146,12 +145,14 @@ public partial class App
                 AvailableUpdate = null;
             }
             UpdateChanged?.Invoke();
-            if (Updates.TestAction is { } action && action.StartsWith("render:", StringComparison.Ordinal) && !_rendered
-                && !File.Exists(action["render:".Length..])) // the first copy's picture stays (a restarted one inherits the action)
+            if (Updates.TestAction?.Split(':', 2) is ["render" or "logs", var picture] && !_rendered
+                && !File.Exists(picture)) // the first copy's picture stays (a restarted one inherits the action)
             {
                 _rendered = true;
-                RenderUpdatesPage(action["render:".Length..]);
+                RenderPage(picture, backup: Updates.TestAction.StartsWith("logs", StringComparison.Ordinal));
             }
+            if (Updates.TestAction == "crash")
+                new Thread(() => throw new InvalidOperationException($"Test crash of {Environment.UserName} in {DataDirectory}\\Private\\x.json")).Start();
             if (Updates.TestAction == "install" && AvailableUpdate is { } click && !_testInstalling)
             {
                 _testInstalling = true; // as if Download and install were clicked
@@ -161,7 +162,7 @@ public partial class App
         }
         catch (Exception ex) when (ex is UpdateException or OperationCanceledException or IOException or System.Net.Http.HttpRequestException)
         {
-            Log.Error("Update check failed", ex);
+            Log.Warn("Update check failed", ex);
             if (!quiet) throw;
             return null;
         }
@@ -215,7 +216,7 @@ public partial class App
         }
         catch (Exception ex) when (ex is UpdateException or IOException or UnauthorizedAccessException or OperationCanceledException)
         {
-            Log.Error("Downloading the update failed", ex); // tried again at the next check
+            Log.Warn("Downloading the update failed", ex); // tried again at the next check
         }
         finally
         {
@@ -246,7 +247,7 @@ public partial class App
         if (error == null) return;
         // It can't go in by itself (the installer can't be started, the folder can't be written to): it's offered
         // the usual way, and tried by itself again a day later.
-        Log.Info("Automatic update: " + error);
+        Log.Warn("Automatic update: " + error);
         NotInstalled(_silentVersion);
         TryDelete(file);
         UpdateChanged?.Invoke();
@@ -271,7 +272,9 @@ public partial class App
             ? waiting
             : await Updates.DownloadAsync(u, progress, ct);
         ct.ThrowIfCancellationRequested();
-        return ApplyUpdate(file, silently: false);
+        string? error = ApplyUpdate(file, silently: false);
+        if (error != null) Log.Warn("Update after a click: " + error);
+        return error;
     }
 
     /// <summary>
@@ -370,17 +373,20 @@ public partial class App
         if (error == null) Log.Info($"Update {Releases.Text(_silentVersion!)} goes in as the app closes");
         else
         {
-            Log.Info("Update on exit: " + error);
+            Log.Warn("Update on exit: " + error);
             NotInstalled(_silentVersion);
         }
     }
 
     private bool _rendered, _testInstalling;
 
-    /// <summary>Test aid: draws the Updates page (all of it, scrolled or not) to a PNG, with its window off screen and never activated.</summary>
-    private void RenderUpdatesPage(string file)
+    /// <summary>
+    /// Test aid: draws the Updates page (or, with <paramref name="backup"/>, the Backup &amp; data page after logs were saved
+    /// there) to a PNG: all of it, scrolled or not, with its window off screen and never activated.
+    /// </summary>
+    private void RenderPage(string file, bool backup)
     {
-        var window = new SettingsWindow(Service, openUpdates: true)
+        var window = new SettingsWindow(Service, openUpdates: !backup)
         {
             ShowActivated = false,
             ShowInTaskbar = false,
@@ -389,11 +395,16 @@ public partial class App
             Top = -30000,
         };
         window.Show();
+        if (backup)
+        {
+            window.ShowBackupPage();
+            window.SaveLogsTo(Path.ChangeExtension(file, ".txt"));
+        }
         Dispatcher.BeginInvoke(() =>
         {
             try
             {
-                var page = window.UpdatesPage;
+                var page = backup ? window.BackupPage : window.UpdatesPage;
                 var dpi = System.Windows.Media.VisualTreeHelper.GetDpi(window);
                 var size = new Size(page.ActualWidth + 56, page.ActualHeight + 40);
                 var visual = new System.Windows.Media.DrawingVisual();
@@ -411,11 +422,11 @@ public partial class App
                 png.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bitmap));
                 using var stream = File.Create(file);
                 png.Save(stream);
-                Log.Info("Test: Updates page drawn to " + file);
+                Log.Info("Test: page drawn to " + file);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
             {
-                Log.Error("Test: drawing the Updates page failed", ex);
+                Log.Error("Test: drawing the page failed", ex);
             }
             finally
             {

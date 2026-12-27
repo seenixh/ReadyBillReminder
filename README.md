@@ -71,6 +71,7 @@ The update check is a plain, anonymous request to the public GitHub API; nothing
 | Celebrate a payment | **Settings › Paid animation**: tick **Play an animation when I mark a bill paid**, then pick one: Confetti, Fireworks, Coin shower, "Paid" stamp, Balloons, Check mark, or Surprise me (a different one each time). **Speed**: Normal, Fast (1.5×) or Faster (2×). **Where**: Full screen, or Only inside the app or widget (just the window you marked it paid in: the main window, the widget or the reminder pop-up). Tick **Play a sound with it** for its matching sound (cannon pops and a party horn, whistling rockets and bangs, a cash register and clinking coins, a stamp's thud, a little chime tune, a "ding-ding"). **Preview** plays it right away with the options chosen. Clicks always go straight through it. |
 | Back up automatically | **Settings › Backup & data**: tick **Back up my data automatically every day**, **Choose…** a folder (another drive or a synced folder such as OneDrive is safest), set the time, and how many backups to keep (30 by default; older ones are deleted). The first backup is made as soon as you save. If the PC is off or asleep at backup time, it backs up when it's back. If a backup fails (say, an unplugged drive), the tray says so and it tries again every hour. **Back up now** makes one on the spot. |
 | Export, or move to another PC | In **Settings › Backup & data**, **Export data…** saves your bills, payment history and settings to one file. **Restore from file…** loads an export, a backup or a `bills.json` in place of what's in the app. It asks first and saves your current data as a copy in the data folder. Window positions and the backup settings of the PC you restore on are kept. |
+| Save the logs | **Settings › Backup & data › Save logs…** asks where to save, then puts the logs and what a problem report needs (the app's and Windows' versions, the settings that matter) into one text file there. That's all it does: nothing is sent anywhere. Personal details are masked (see [Your data](#your-data)). |
 | Find a setting | **Settings** (the gear in the main window, or the tray menu) has six pages, listed on the left: **General** (theme, start-up, tray), **Reminders**, **Desktop widget**, **Paid animation**, **Backup & data**, and **Updates**. Ctrl+Tab goes to the next page. Nothing changes until you click **Save** (the theme previews right away; **Cancel** puts it back). |
 | Change the look | **Settings › General › Theme**: Light, Light gray, Medium gray, Dark gray, Dark, or Black & gold. The change shows as soon as you pick one; **Cancel** puts the old theme back. |
 
@@ -91,7 +92,7 @@ Everything is in `%APPDATA%\BillReminder\` (Settings › Backup & data › *Open
 - `bills.json`: your bills, payments, and settings (plain JSON)
 - `bills.json.bak`, `backups\`: automatic backups
 - `bills.before-restore-<date>.json`: what was in the app before each **Restore from file**
-- `log.txt`: a short diagnostic log
+- `log.txt`, `log.txt.old`: the log: errors and crashes with their details, warnings, and what the app was doing. Personal details are masked as they're written: user, PC and account names, email and IP addresses, and folders (`C:\…\*.json`). Your bills' names and amounts are never in it. A log left by a version before 1.8.0 is masked the first time a newer one starts.
 
 The daily backups you turn on in Settings go to the folder you choose, named `ReadyBillReminder-backup-<date>-<time>.json`. Backups and exports use the same format as `bills.json`, so any of them can be restored.
 
@@ -100,7 +101,7 @@ The daily backups you turn on in Settings go to the folder you choose, named `Re
 Requires the .NET 10 SDK and, for the installer, [Inno Setup 6](https://jrsoftware.org/isdl.php).
 
 ```powershell
-dotnet test                                                    # dates, reminders, storage, releases
+dotnet test                                                    # dates, reminders, storage, releases, logs
 powershell -ExecutionPolicy Bypass -File tools\publish.ps1     # tests, the .exe, the installer and its checksum in dist\
 dotnet run --project src\BillReminder.App -- --data-dir .\sample-data   # try it on a separate data folder
 ```
@@ -126,7 +127,7 @@ The animations are drawn in code in `src/BillReminder.App/Celebrations/`, and th
 ## Project layout
 
 ```
-src/BillReminder.Core/    Platform-neutral logic: bills, recurrence math, reminder rules, JSON storage, backups and export, release parsing
+src/BillReminder.Core/    Platform-neutral logic: bills, recurrence math, reminder rules, JSON storage, backups and export, release parsing, the log and its masking
 src/BillReminder.App/     Windows app (WPF): windows, dialogs, tray icon and glow, scheduler, startup, updater, paid animations
 tests/                    xUnit tests for the core
 installer/                Inno Setup script

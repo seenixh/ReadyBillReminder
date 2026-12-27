@@ -191,6 +191,8 @@ public partial class SettingsWindow : Window
 
     internal void ShowUpdatesPage() => ShowPage(UpdatesPage);
 
+    internal void ShowBackupPage() => ShowPage(BackupPage);
+
     private void PageList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_pages is null) return; // still loading
@@ -352,12 +354,12 @@ public partial class SettingsWindow : Window
         try
         {
             DataFiles.Write(_service.Data, dialog.FileName);
-            Log.Info($"Exported {_service.Bills.Count} bill(s) to {dialog.FileName}");
+            Log.Info($"Exported {_service.Bills.Count} bill(s) to a file");
             ShowTransferStatus($"Exported {Count(_service.Bills.Count, "bill")} with their payment history and your settings to {dialog.FileName}");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
-            Log.Error("Export failed", ex);
+            Log.Warn("Export failed", ex);
             ShowTransferStatus("The export failed: " + ex.Message, error: true);
         }
     }
@@ -382,11 +384,13 @@ public partial class SettingsWindow : Window
         }
         catch (InvalidDataException ex)
         {
+            Log.Warn("The file to restore from isn't usable", ex);
             BillActions.ShowError(this, ex.Message);
             return;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
+            Log.Warn("The file to restore from couldn't be opened", ex);
             BillActions.ShowError(this, "That file couldn't be opened.\n\n" + ex.Message);
             return;
         }
@@ -405,7 +409,7 @@ public partial class SettingsWindow : Window
         if (!BillActions.Confirm(this, message, "Restore from file", restored.Bills.Count == 0 ? MessageBoxImage.Warning : MessageBoxImage.Question))
             return;
 
-        if (App.Instance.RestoreData(restored, dialog.FileName) is { } error)
+        if (App.Instance.RestoreData(restored) is { } error)
         {
             BillActions.ShowError(this, error);
             return;
@@ -535,7 +539,7 @@ public partial class SettingsWindow : Window
         }
         catch (Exception ex) when (ex is UpdateException or IOException or UnauthorizedAccessException)
         {
-            Log.Error("Installing the update failed", ex);
+            Log.Warn("Installing the update failed", ex);
             ShowUpdateProblem(ex.Message);
         }
         finally
@@ -584,5 +588,33 @@ public partial class SettingsWindow : Window
         {
             Log.Error("Opening the data folder failed", ex);
         }
+    }
+
+    // ----- Logs -----
+
+    /// <summary>Asks only where to save the logs, saves them there and says where they are.</summary>
+    private void SaveLogs_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new Microsoft.Win32.SaveFileDialog
+        {
+            Title = "Save logs",
+            FileName = App.LogsFileName,
+            DefaultExt = ".txt",
+            AddExtension = true,
+            Filter = "Text file (*.txt)|*.txt",
+            OverwritePrompt = true,
+            InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+        };
+        if (dialog.ShowDialog(this) == true) SaveLogsTo(dialog.FileName);
+    }
+
+    internal void SaveLogsTo(string file)
+    {
+        string? error = App.Instance.SaveLogs(file);
+        LogsStatusText.Text = error is null ? $"Logs saved to {file}" : "The logs couldn't be saved: " + error;
+        if (error is null) LogsStatusText.ClearValue(TextBlock.ForegroundProperty);
+        else LogsStatusText.Foreground = Palette.Get("OverdueFg");
+        LogsStatusText.Visibility = Visibility.Visible;
+        LogsStatusText.BringIntoView();
     }
 }
