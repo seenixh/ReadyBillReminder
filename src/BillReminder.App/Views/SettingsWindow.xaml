@@ -79,6 +79,7 @@
                     <ListBoxItem Content="Desktop widget" Tag="&#xE7F4;" />
                     <ListBoxItem Content="Paid animation" Tag="&#xE76E;" />
                     <ListBoxItem Content="Backup &amp; data" Tag="&#xE74E;" />
+                    <ListBoxItem Content="Logs" Tag="&#xE8A5;" />
                     <ListBoxItem Content="Updates" Tag="&#xE895;" />
                 </ListBox>
             </DockPanel>
@@ -157,6 +158,9 @@
                         <CheckBox x:Name="PopupBox" Content="Also show a pop-up that stays on screen until I close it" />
                         <TextBlock Style="{StaticResource OptionHint}"
                                    Text="Recommended: Windows notifications can be hidden by Do Not Disturb or Focus; the pop-up can't." />
+                        <CheckBox x:Name="FlashBox" Content="Flash the icon in the system tray while a bill is due" />
+                        <TextBlock Style="{StaticResource OptionHint}"
+                                   Text="When off, the icon stays still: orange while a bill is due, red when one is overdue. Dismiss glow in its right-click menu puts it back to gold." />
                         <DockPanel Margin="0,6,0,0">
                             <Button DockPanel.Dock="Left" Content="Send a test reminder" Style="{StaticResource BaseButton}" Click="TestReminder_Click"
                                     VerticalAlignment="Center" />
@@ -295,12 +299,29 @@
                                      VerticalAlignment="Center" Padding="0" Foreground="{DynamicResource TextSecondary}"
                                      AutomationProperties.Name="Data file location" />
                         </DockPanel>
+                    </StackPanel>
 
-                        <TextBlock Text="Logs" Style="{StaticResource GroupTitle}" Margin="0,22,0,8" />
-                        <Button Content="Save logs…" Style="{StaticResource BaseButton}" Click="SaveLogs_Click" HorizontalAlignment="Left" />
-                        <TextBlock x:Name="LogsStatusText" Style="{StaticResource Hint}" Margin="0,8,0,0" Visibility="Collapsed" />
-                        <TextBlock Style="{StaticResource Hint}" Margin="0,8,0,0"
-                                   Text="Saves what went wrong and what the app was doing as one text file, where you choose. Personal details such as names, addresses and folders are masked, and your bills' names and amounts are never in it." />
+                    <!-- ===== Logs ===== -->
+                    <StackPanel x:Name="LogsPage" Visibility="Collapsed">
+                        <TextBlock Text="Logs" Style="{StaticResource PageTitle}" />
+                        <TextBlock Style="{StaticResource Hint}"
+                                   Text="What went wrong and what the app was doing. Personal details such as names, addresses and folders are masked, and your bills' names and amounts are never in it. Nothing is sent anywhere." />
+
+                        <TextBlock Text="Send a problem report" Style="{StaticResource GroupTitle}" Margin="0,18,0,8" />
+                        <WrapPanel>
+                            <Button Content="Save logs…" Style="{StaticResource BaseButton}" Click="SaveLogs_Click" Margin="0,0,10,6" />
+                            <Button Content="Show log file" Style="{StaticResource BaseButton}" Click="ShowLogFile_Click" Margin="0,0,0,6"
+                                    ToolTip="Opens the folder the log is kept in" />
+                        </WrapPanel>
+                        <TextBlock x:Name="LogsStatusText" Style="{StaticResource Hint}" Margin="0,2,0,4" Visibility="Collapsed" />
+                        <TextBlock Style="{StaticResource Hint}" Margin="0,2,0,0"
+                                   Text="Save logs puts the whole log, the app's and Windows' versions and the settings that matter in one text file, where you choose." />
+
+                        <TextBlock Text="Newest entries" Style="{StaticResource GroupTitle}" Margin="0,22,0,8" />
+                        <CheckBox x:Name="LogProblemsBox" Content="Only errors and warnings" Checked="LogProblemsBox_Changed" Unchecked="LogProblemsBox_Changed" />
+                        <TextBox x:Name="LogBox" IsReadOnly="True" AcceptsReturn="True" TextWrapping="NoWrap" Height="230" Margin="0,8,0,0"
+                                 FontFamily="Consolas" FontSize="12" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto"
+                                 HorizontalScrollBarVisibility="Auto" AutomationProperties.Name="Newest log entries" />
                     </StackPanel>
 
                     <!-- ===== Updates ===== -->

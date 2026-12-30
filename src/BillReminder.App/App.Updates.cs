@@ -145,11 +145,11 @@ public partial class App
                 AvailableUpdate = null;
             }
             UpdateChanged?.Invoke();
-            if (Updates.TestAction?.Split(':', 2) is ["render" or "logs", var picture] && !_rendered
+            if (Updates.TestAction?.Split(':', 2) is [("render" or "logs" or "reminders") and var page, var picture] && !_rendered
                 && !File.Exists(picture)) // the first copy's picture stays (a restarted one inherits the action)
             {
                 _rendered = true;
-                RenderPage(picture, backup: Updates.TestAction.StartsWith("logs", StringComparison.Ordinal));
+                RenderPage(picture, page);
             }
             if (Updates.TestAction == "crash")
                 new Thread(() => throw new InvalidOperationException($"Test crash of {Environment.UserName} in {DataDirectory}\\Private\\x.json")).Start();
@@ -381,12 +381,13 @@ public partial class App
     private bool _rendered, _testInstalling;
 
     /// <summary>
-    /// Test aid: draws the Updates page (or, with <paramref name="backup"/>, the Backup &amp; data page after logs were saved
-    /// there) to a PNG: all of it, scrolled or not, with its window off screen and never activated.
+    /// Test aid: draws a Settings page to a PNG: the Updates page ("render"), the Reminders page ("reminders") or the Logs
+    /// page after logs were saved there ("logs"). All of it is drawn, scrolled or not, with its window off screen and
+    /// never activated; the window as it looks goes in a second picture (-window.png).
     /// </summary>
-    private void RenderPage(string file, bool backup)
+    private void RenderPage(string file, string which)
     {
-        var window = new SettingsWindow(Service, openUpdates: !backup)
+        var window = new SettingsWindow(Service, openUpdates: which == "render")
         {
             ShowActivated = false,
             ShowInTaskbar = false,
@@ -395,33 +396,18 @@ public partial class App
             Top = -30000,
         };
         window.Show();
-        if (backup)
+        if (which == "reminders") window.ShowRemindersPage();
+        if (which == "logs")
         {
-            window.ShowBackupPage();
+            window.ShowLogsPage();
             window.SaveLogsTo(Path.ChangeExtension(file, ".txt"));
         }
         Dispatcher.BeginInvoke(() =>
         {
             try
             {
-                var page = backup ? window.BackupPage : window.UpdatesPage;
-                var dpi = System.Windows.Media.VisualTreeHelper.GetDpi(window);
-                var size = new Size(page.ActualWidth + 56, page.ActualHeight + 40);
-                var visual = new System.Windows.Media.DrawingVisual();
-                using (var dc = visual.RenderOpen())
-                {
-                    dc.DrawRectangle(window.Background, null, new Rect(size));
-                    dc.DrawRectangle(new System.Windows.Media.VisualBrush(page) { Stretch = System.Windows.Media.Stretch.None },
-                                     null, new Rect(28, 20, page.ActualWidth, page.ActualHeight));
-                }
-                var bitmap = new System.Windows.Media.Imaging.RenderTargetBitmap(
-                    (int)(size.Width * dpi.DpiScaleX), (int)(size.Height * dpi.DpiScaleY), dpi.PixelsPerInchX, dpi.PixelsPerInchY,
-                    System.Windows.Media.PixelFormats.Pbgra32);
-                bitmap.Render(visual);
-                var png = new System.Windows.Media.Imaging.PngBitmapEncoder();
-                png.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bitmap));
-                using var stream = File.Create(file);
-                png.Save(stream);
+                Draw(which switch { "logs" => window.LogsPage, "reminders" => window.RemindersPage, _ => window.UpdatesPage }, new Point(28, 20), file);
+                Draw((FrameworkElement)window.Content, new Point(0, 0), Path.ChangeExtension(file, null) + "-window.png");
                 Log.Info("Test: page drawn to " + file);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
@@ -433,6 +419,27 @@ public partial class App
                 window.Close();
             }
         }, DispatcherPriority.ApplicationIdle);
+
+        void Draw(FrameworkElement what, Point margin, string to)
+        {
+            var dpi = System.Windows.Media.VisualTreeHelper.GetDpi(window);
+            var size = new Size(what.ActualWidth + 2 * margin.X, what.ActualHeight + 2 * margin.Y);
+            var visual = new System.Windows.Media.DrawingVisual();
+            using (var dc = visual.RenderOpen())
+            {
+                dc.DrawRectangle(window.Background, null, new Rect(size));
+                dc.DrawRectangle(new System.Windows.Media.VisualBrush(what) { Stretch = System.Windows.Media.Stretch.None },
+                                 null, new Rect(margin.X, margin.Y, what.ActualWidth, what.ActualHeight));
+            }
+            var bitmap = new System.Windows.Media.Imaging.RenderTargetBitmap(
+                (int)(size.Width * dpi.DpiScaleX), (int)(size.Height * dpi.DpiScaleY), dpi.PixelsPerInchX, dpi.PixelsPerInchY,
+                System.Windows.Media.PixelFormats.Pbgra32);
+            bitmap.Render(visual);
+            var png = new System.Windows.Media.Imaging.PngBitmapEncoder();
+            png.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bitmap));
+            using var stream = File.Create(to);
+            png.Save(stream);
+        }
     }
 
     private static bool HasArg(string[] args, string name) => args.Any(a => a.Equals(name, StringComparison.OrdinalIgnoreCase));

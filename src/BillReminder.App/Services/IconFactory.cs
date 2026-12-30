@@ -53,6 +53,12 @@ internal static class IconFactory
 {
     public const int GlowFrameCount = 24;
 
+    /// <summary>
+    /// The glow frame shown when flashing is turned off: a middle one, since the brightest orange is close to the
+    /// icon's usual gold.
+    /// </summary>
+    public const int SteadyGlowFrame = GlowFrameCount / 6;
+
     /// <summary>The design and colors used by the app.</summary>
     public const IconDesign CurrentDesign = IconDesign.GoldCalendar;
     public static IconColors CurrentColors => BlackGold;

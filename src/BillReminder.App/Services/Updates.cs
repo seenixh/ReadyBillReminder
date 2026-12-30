@@ -32,8 +32,8 @@ internal static class Updates
     /// <summary>
     /// Test aid (test copies only): READYBILL_TEST_ACTION=exit exits as if chosen in the tray once an update has been
     /// downloaded; install installs a new version as Download and install does; after the first check, render:&lt;file.png&gt;
-    /// draws the Updates page to a picture (off screen), logs:&lt;file.png&gt; saves the logs next to that file and draws the
-    /// Backup &amp; data page, and crash ends the app with an error.
+    /// draws the Updates page to a picture (off screen), reminders:&lt;file.png&gt; the Reminders page, logs:&lt;file.png&gt; saves
+    /// the logs next to that file and draws the Logs page, and crash ends the app with an error.
     /// </summary>
     public static string? TestAction => TestEnv("READYBILL_TEST_ACTION");
 

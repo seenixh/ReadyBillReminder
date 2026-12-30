@@ -176,8 +176,61 @@ public sealed class LogFileTests : IDisposable
         Assert.True(log.LastRunClosedNormally());
 
         log.Write(LogLevel.Info, LogFile.StartedText + "Ready Bill Reminder 1.8.0");
-        log.Write(LogLevel.Info, LogFile.SessionEndingText + " (Shutdown)");
+        log.Write(LogLevel.Info, LogFile.ClosedByWindowsText + ": signing out");
         Assert.True(log.LastRunClosedNormally());
+    }
+
+    [Fact]
+    public void How_versions_before_1_9_0_were_closed_by_Windows_is_still_understood()
+    {
+        var log = Log();
+        log.Write(LogLevel.Info, "Started with 14 bill(s)");
+        Assert.False(log.LastRunClosedNormally());
+        log.Write(LogLevel.Info, "Windows session ending (Shutdown)");
+        Assert.True(log.LastRunClosedNormally());
+    }
+
+    [Fact]
+    public void The_time_of_the_newest_line_is_known()
+    {
+        var log = Log();
+        Assert.Null(log.NewestLineAt());
+        log.Write(LogLevel.Info, "First");
+        _now = _now.AddHours(3);
+        log.Write(LogLevel.Error, "Saving failed", Thrown()); // the details under it have no time of their own
+        Assert.Equal(_now, log.NewestLineAt());
+    }
+
+    [Fact]
+    public void The_newest_lines_can_be_shown_all_or_only_the_problems()
+    {
+        Directory.CreateDirectory(_dir);
+        File.WriteAllLines(LogPath + ".old", [LogFile.Header, "2026-12-01 09:00:00 WARN  Oldest, by Anna"]);
+        var log = Log();
+        for (int i = 0; i < 5; i++) log.Write(LogLevel.Info, $"Line {i}");
+        log.Write(LogLevel.Warn, "Something odd");
+        log.Write(LogLevel.Error, "Saving failed", Thrown());
+        log.Write(LogLevel.Info, "Last line");
+
+        var all = log.Recent(1000);
+        Assert.Equal("2026-12-01 09:00:00 WARN  Oldest, by <name>", all[0]);
+        Assert.EndsWith("Last line", all[^1]);
+        Assert.DoesNotContain(LogFile.Header, all);
+        Assert.EndsWith("Last line", Assert.Single(log.Recent(1)));
+
+        var problems = log.Recent(1000, problemsOnly: true);
+        Assert.Equal(4, problems.Count);
+        Assert.EndsWith("Something odd", problems[1]);
+        Assert.EndsWith("ERROR Saving failed", problems[2]);
+        Assert.StartsWith("    [0x80131509] System.InvalidOperationException", problems[3]);
+        Assert.Equal(problems.Skip(2), log.Recent(1, problemsOnly: true));
+    }
+
+    [Fact]
+    public void An_empty_log_has_nothing_to_show()
+    {
+        Assert.Empty(Log().Recent(100));
+        Assert.Empty(Log().Recent(100, problemsOnly: true));
     }
 
     [Fact]

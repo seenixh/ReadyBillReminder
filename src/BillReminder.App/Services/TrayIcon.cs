@@ -7,7 +7,8 @@ namespace BillReminder.App.Services;
 
 /// <summary>
 /// The notification-area icon. It pulses (amber when bills are due, red when any is overdue) until the
-/// user dismisses the glow from its right-click menu. Windows re-adds it automatically if Explorer restarts.
+/// user dismisses the glow from its right-click menu; with flashing turned off in Settings it stays still in that
+/// color instead. Windows re-adds it automatically if Explorer restarts.
 /// </summary>
 internal sealed class TrayIcon : IDisposable
 {
@@ -21,6 +22,7 @@ internal sealed class TrayIcon : IDisposable
     private readonly Drawing.Icon[] _overdueFrames;
     private readonly DispatcherTimer _animation;
     private GlowLevel _level = GlowLevel.None;
+    private bool _flash = true;
     private int _frame;
     private int _glowingCount;
     private bool _disposed;
@@ -101,25 +103,32 @@ internal sealed class TrayIcon : IDisposable
 
     public GlowLevel Level => _level;
 
-    public void SetGlow(GlowLevel level, int glowingCount)
+    public void SetGlow(GlowLevel level, int glowingCount, bool flash)
     {
         if (_disposed) return;
         _glowingCount = glowingCount;
-        if (level == _level) return;
+        if (level == _level && flash == _flash) return;
 
         _level = level;
+        _flash = flash;
+        _animation.Stop();
         if (level == GlowLevel.None)
         {
-            _animation.Stop();
             _icon.Icon = _normal;
         }
-        else
+        else if (flash)
         {
             _frame = 0;
             ShowNextFrame();
             _animation.Start();
         }
+        else
+        {
+            _icon.Icon = Frames[IconFactory.SteadyGlowFrame];
+        }
     }
+
+    private Drawing.Icon[] Frames => _level == GlowLevel.Overdue ? _overdueFrames : _dueFrames;
 
     public void SetTooltip(string text)
     {
@@ -143,7 +152,7 @@ internal sealed class TrayIcon : IDisposable
 
     private void ShowNextFrame()
     {
-        var frames = _level == GlowLevel.Overdue ? _overdueFrames : _dueFrames;
+        var frames = Frames;
         _icon.Icon = frames[_frame];
         _frame = (_frame + 1) % frames.Length;
     }

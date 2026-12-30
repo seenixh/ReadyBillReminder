@@ -19,7 +19,7 @@ public partial class SettingsWindow : Window
     {
         _service = service;
         InitializeComponent();
-        _pages = [GeneralPage, RemindersPage, WidgetPage, AnimationPage, BackupPage, UpdatesPage];
+        _pages = [GeneralPage, RemindersPage, WidgetPage, AnimationPage, BackupPage, LogsPage, UpdatesPage];
         PageList.SelectedIndex = openUpdates ? _pages.Length - 1 : 0;
 
         var s = service.Settings;
@@ -40,6 +40,7 @@ public partial class SettingsWindow : Window
         DaysBox.Value = s.DefaultRemindDaysBefore;
         RepeatBox.IsChecked = s.RepeatDailyUntilPaid;
         PopupBox.IsChecked = s.ShowReminderPopup;
+        FlashBox.IsChecked = s.FlashTrayIcon;
         StartupBox.IsChecked = s.StartWithWindows;
         CloseToTrayBox.IsChecked = s.CloseToTray;
         WidgetBox.IsChecked = s.ShowDesktopWidget;
@@ -159,6 +160,7 @@ public partial class SettingsWindow : Window
             s.DefaultRemindDaysBefore = DaysBox.Value;
             s.RepeatDailyUntilPaid = RepeatBox.IsChecked == true;
             s.ShowReminderPopup = PopupBox.IsChecked == true;
+            s.FlashTrayIcon = FlashBox.IsChecked == true;
             s.StartWithWindows = StartupBox.IsChecked == true;
             s.CloseToTray = closeToTray;
         });
@@ -191,7 +193,9 @@ public partial class SettingsWindow : Window
 
     internal void ShowUpdatesPage() => ShowPage(UpdatesPage);
 
-    internal void ShowBackupPage() => ShowPage(BackupPage);
+    internal void ShowRemindersPage() => ShowPage(RemindersPage);
+
+    internal void ShowLogsPage() => ShowPage(LogsPage);
 
     private void PageList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
@@ -205,6 +209,7 @@ public partial class SettingsWindow : Window
         for (int i = 0; i < _pages.Length; i++)
             _pages[i].Visibility = i == PageList.SelectedIndex ? Visibility.Visible : Visibility.Collapsed;
         PageScroller.ScrollToTop();
+        if (_pages[PageList.SelectedIndex] == LogsPage) ShowLog();
     }
 
     /// <summary>Ctrl+Tab and Ctrl+Page Down go to the next page; with Shift, or Ctrl+Page Up, to the previous one.</summary>
@@ -592,6 +597,35 @@ public partial class SettingsWindow : Window
 
     // ----- Logs -----
 
+    private const int LogLinesShown = 500;
+
+    /// <summary>Shows the newest lines of the log, scrolled to the last one.</summary>
+    private void ShowLog()
+    {
+        bool problemsOnly = LogProblemsBox.IsChecked == true;
+        var lines = Log.Recent(LogLinesShown, problemsOnly);
+        LogBox.Text = lines.Count > 0 ? string.Join(Environment.NewLine, lines)
+            : problemsOnly ? "No errors or warnings." : "The log is empty.";
+        // Once it's laid out: the page may only just have been opened.
+        Dispatcher.BeginInvoke(LogBox.ScrollToEnd, System.Windows.Threading.DispatcherPriority.Loaded);
+    }
+
+    private void LogProblemsBox_Changed(object sender, RoutedEventArgs e) => ShowLog();
+
+    /// <summary>Opens the log's folder with the log selected.</summary>
+    private void ShowLogFile_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            string args = File.Exists(Log.FilePath) ? $"/select,\"{Log.FilePath}\"" : $"\"{App.Instance.DataDirectory}\"";
+            Process.Start(new ProcessStartInfo("explorer.exe", args) { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Opening the log's folder failed", ex);
+        }
+    }
+
     /// <summary>Asks only where to save the logs, saves them there and says where they are.</summary>
     private void SaveLogs_Click(object sender, RoutedEventArgs e)
     {
@@ -616,5 +650,6 @@ public partial class SettingsWindow : Window
         else LogsStatusText.Foreground = Palette.Get("OverdueFg");
         LogsStatusText.Visibility = Visibility.Visible;
         LogsStatusText.BringIntoView();
+        ShowLog();
     }
 }

@@ -97,6 +97,7 @@ public sealed class DataFileTests : IDisposable
             s.PaidAnimation = PaidAnimation.Fireworks;
             s.WidgetSize = WidgetSize.Large;
             s.WidgetNextRows = 5;
+            s.FlashTrayIcon = false;
         });
         return service.Data;
     }
@@ -117,6 +118,8 @@ public sealed class DataFileTests : IDisposable
         Assert.True(data.Settings.PlayPaidAnimation);
         Assert.Equal(WidgetSize.Large, data.Settings.WidgetSize);
         Assert.Equal(5, data.Settings.WidgetNextRows);
+        Assert.False(data.Settings.FlashTrayIcon);
+        Assert.True(new AppSettings().FlashTrayIcon); // on unless it's turned off
         Assert.Empty(Directory.GetFiles(_dir, "*.tmp"));
     }
 

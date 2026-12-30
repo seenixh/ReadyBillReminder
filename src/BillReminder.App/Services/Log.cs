@@ -37,9 +37,14 @@ internal static class Log
     {
         if (_file is null) return;
         bool? closedNormally = _file.LastRunClosedNormally();
+        var newest = _file.NewestLineAt();
         _file.CleanOld();
         if (closedNormally == false)
-            Warn("The last run didn't close normally: it crashed, was ended (say, in Task Manager), or the PC lost power");
+        {
+            var windowsStarted = SystemInfo.WindowsStartedAt;
+            Warn("The last run didn't close normally: it crashed or was ended (say, in Task Manager)" +
+                 (newest < windowsStarted ? $", or the PC lost power or was restarted without telling it (Windows started at {windowsStarted:yyyy-MM-dd HH:mm})" : ""));
+        }
         Info($"{LogFile.StartedText}{AppInfo.Name} {AppInfo.VersionText} ({how}) on {SystemInfo.Windows}, {SystemInfo.DotNet}");
     }
 
@@ -50,6 +55,11 @@ internal static class Log
         _file?.Write(LogLevel.Warn, ex is null ? message : $"{message}: {Describe(ex)}");
 
     public static void Error(string message, Exception? ex) => _file?.Write(LogLevel.Error, message, ex);
+
+    /// <summary>The newest lines (or only errors and warnings), oldest first, to show in Settings.</summary>
+    public static IReadOnlyList<string> Recent(int count, bool problemsOnly) => _file?.Recent(count, problemsOnly) ?? [];
+
+    public static string? FilePath => _file?.FilePath;
 
     /// <summary>Saves the logs, and what a problem report needs, as one text file. Throws when it can't be written.</summary>
     public static void Save(string path, IEnumerable<string> about) => _file?.Save(path, about);
@@ -92,6 +102,8 @@ internal static class Log
 internal static class SystemInfo
 {
     public static string DotNet => ".NET " + Environment.Version;
+
+    public static DateTime WindowsStartedAt => DateTime.Now - TimeSpan.FromMilliseconds(Environment.TickCount64);
 
     /// <summary>For example "Windows 11 Pro 25H2 (build 26200.7171), 64-bit".</summary>
     public static string Windows { get; } = ReadWindows();

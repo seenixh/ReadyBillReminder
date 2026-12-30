@@ -191,6 +191,9 @@ public sealed class AppSettings
     public int DefaultRemindDaysBefore { get; set; } = 3;
     public bool RepeatDailyUntilPaid { get; set; } = true;
     public bool ShowReminderPopup { get; set; } = true;
+
+    /// <summary>Pulse the tray icon while bills are due. Off: it stays still, in the color that says so.</summary>
+    public bool FlashTrayIcon { get; set; } = true;
     public bool StartWithWindows { get; set; } = true;
     public bool CloseToTray { get; set; } = true;
     public UpcomingSort UpcomingSort { get; set; } = UpcomingSort.DueDate;

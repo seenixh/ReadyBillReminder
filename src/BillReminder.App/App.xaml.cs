@@ -61,6 +61,7 @@ public partial class App : Application
         bool startInTray = HasArg(e.Args, "--tray");
         _logging = true;
         Log.Started($"{(Updates.Installed ? "installed" : "portable")}, {(startInTray ? "in the tray" : "with its window")}");
+        UnpackedLibraries.Hold();
 
         var store = new JsonDataStore(DataDirectory);
         LoadResult load;
@@ -365,7 +366,7 @@ public partial class App : Application
     {
         if (_tray is null) return;
         var glowing = Service.GlowingBills();
-        _tray.SetGlow(Service.GlowLevel, glowing.Count);
+        _tray.SetGlow(Service.GlowLevel, glowing.Count, Service.Settings.FlashTrayIcon);
 
         var due = Service.DueNowBills();
         var today = Service.Today;
@@ -442,7 +443,10 @@ public partial class App : Application
 
     protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
     {
-        Log.Info($"{LogFile.SessionEndingText} ({e.ReasonSessionEnding})");
+        // Windows gives an installer that replaces the app the same reason as a shutdown.
+        Log.Info(LogFile.ClosedByWindowsText + (e.ReasonSessionEnding == ReasonSessionEnding.Logoff
+            ? ": signing out"
+            : ": shutting down or restarting, or an installer is replacing the app"));
         _mainWindow?.SaveBounds();
         Service?.Save();
         _tray?.Dispose();
@@ -470,7 +474,7 @@ public partial class App : Application
         try
         {
             MessageBox.Show("Something unexpected went wrong, but Ready Bill Reminder is still running.\n\n" + ex.Message +
-                            "\n\nThe details are in the log: Settings › Backup & data › Save logs…",
+                            "\n\nThe details are in the log: Settings › Logs.",
                 "Ready Bill Reminder", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
         catch

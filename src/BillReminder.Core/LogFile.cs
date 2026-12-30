@@ -21,7 +21,13 @@ public sealed class LogFile
     public const string Header = "Ready Bill Reminder log. Personal details are masked.";
 
     /// <summary>Starts the line written at each start, and the ones written when the app closes normally.</summary>
-    public const string StartedText = "Started: ", ExitingText = "Exiting", SessionEndingText = "Windows session ending";
+    public const string StartedText = "Started: ", ExitingText = "Exiting", ClosedByWindowsText = "Closed by Windows";
+
+    /// <summary>What versions before 1.9.0 wrote for <see cref="StartedText"/> and <see cref="ClosedByWindowsText"/>.</summary>
+    private const string OldStartedText = "Started with ", OldClosedByWindowsText = "Windows session ending";
+
+    private static readonly string[] ClosedTexts = [ExitingText, ClosedByWindowsText, OldClosedByWindowsText];
+    private static readonly string[] StartTexts = [StartedText, OldStartedText];
 
     private static readonly UTF8Encoding Utf8 = new(false);
     private static readonly TimeSpan RepeatWindow = TimeSpan.FromMinutes(1);
@@ -84,11 +90,35 @@ public sealed class LogFile
             foreach (var line in Lines(Read(path)).Reverse())
             {
                 if (Message(line) is not { } message) continue;
-                if (message.StartsWith(ExitingText, StringComparison.Ordinal) || message.StartsWith(SessionEndingText, StringComparison.Ordinal)) return true;
-                if (message.StartsWith(StartedText, StringComparison.Ordinal) || message.StartsWith("Started with ", StringComparison.Ordinal)) return false;
+                if (ClosedTexts.Any(t => message.StartsWith(t, StringComparison.Ordinal))) return true;
+                if (StartTexts.Any(t => message.StartsWith(t, StringComparison.Ordinal))) return false;
             }
         }
         return null;
+    }
+
+    /// <summary>When the newest line was written, or null when there's none.</summary>
+    public DateTime? NewestLineAt()
+    {
+        foreach (var path in new[] { FilePath, OldPath })
+        {
+            foreach (var line in Lines(Read(path)).Reverse())
+            {
+                if (Message(line) is not null && DateTime.TryParseExact(line.AsSpan(0, 19), "yyyy-MM-dd HH:mm:ss",
+                        CultureInfo.InvariantCulture, DateTimeStyles.None, out var at)) return at;
+            }
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// The newest lines of the log, oldest first, to show in the app: the last <paramref name="count"/> lines, or only
+    /// that many errors and warnings, each with the line under it that says which error it was.
+    /// </summary>
+    public IReadOnlyList<string> Recent(int count, bool problemsOnly = false)
+    {
+        var lines = Lines(ReadAllLogs());
+        return Lines(_privacy.Mask(string.Join('\n', problemsOnly ? Problems(lines, count) : lines.TakeLast(count))));
     }
 
     /// <summary>Masks what versions before 1.8.0 left in the log, once: they wrote folders and bill names as they are.</summary>
@@ -121,18 +151,8 @@ public sealed class LogFile
     /// </summary>
     public void Save(string path, IEnumerable<string> about)
     {
-        string log;
-        lock (_gate)
-        {
-            try { WriteRepeats(); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
-            log = string.Join(Environment.NewLine, new[] { Read(OldPath), Read(FilePath) }.SelectMany(Lines).Where(l => l != Header));
-        }
-
-        // Each with the line under it when that says which error it was.
-        var lines = Lines(log);
-        var problems = Enumerable.Range(0, lines.Length).Where(i => IsProblem(lines[i])).TakeLast(30)
-            .SelectMany(i => i + 1 < lines.Length && lines[i + 1].StartsWith("[0x", StringComparison.Ordinal) ? new[] { lines[i], "    " + lines[i + 1] } : [lines[i]])
-            .ToList();
+        string log = ReadAllLogs();
+        var problems = Problems(Lines(log), 30).ToList();
         var text = new StringBuilder();
         text.AppendLine(string.Create(CultureInfo.InvariantCulture, $"Ready Bill Reminder logs, saved {_now():yyyy-MM-dd HH:mm}"));
         text.AppendLine();
@@ -151,6 +171,21 @@ public sealed class LogFile
 
         File.WriteAllText(path, _privacy.Mask(text.ToString()), Utf8);
     }
+
+    /// <summary>The previous log and this one, oldest line first, without their headers.</summary>
+    private string ReadAllLogs()
+    {
+        lock (_gate)
+        {
+            try { WriteRepeats(); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+            return string.Join(Environment.NewLine, new[] { Read(OldPath), Read(FilePath) }.SelectMany(Lines).Where(l => l != Header));
+        }
+    }
+
+    /// <summary>The newest errors and warnings, oldest first, each with the line under it when that says which error it was.</summary>
+    private static IEnumerable<string> Problems(string[] lines, int count) =>
+        Enumerable.Range(0, lines.Length).Where(i => IsProblem(lines[i])).TakeLast(count)
+            .SelectMany(i => i + 1 < lines.Length && lines[i + 1].StartsWith("[0x", StringComparison.Ordinal) ? new[] { lines[i], "    " + lines[i + 1] } : [lines[i]]);
 
     private void WriteRepeats()
     {

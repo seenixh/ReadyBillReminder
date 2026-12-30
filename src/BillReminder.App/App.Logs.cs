@@ -53,7 +53,7 @@ public partial class App
             $"Running for: {(int)running.TotalDays} days, {running.Hours} hours, {running.Minutes} minutes",
             $"Screens: {string.Join(", ", screens)}; size {scale * 100:0}%",
             $"Bills: {bills.Count} ({bills.Count(b => b.IsHidden)} hidden, {bills.Count(b => b.IsCompleted)} finished), {bills.Sum(b => b.Payments.Count)} payments",
-            $"Reminders: at {s.DefaultRemindTime:HH\\:mm}, {s.DefaultRemindDaysBefore} days before, daily until paid {OnOff(s.RepeatDailyUntilPaid)}, pop-up {OnOff(s.ShowReminderPopup)}",
+            $"Reminders: at {s.DefaultRemindTime:HH\\:mm}, {s.DefaultRemindDaysBefore} days before, daily until paid {OnOff(s.RepeatDailyUntilPaid)}, pop-up {OnOff(s.ShowReminderPopup)}, tray icon flashing {OnOff(s.FlashTrayIcon)}",
             $"Start with Windows: {startup}; keep running in the tray: {OnOff(s.CloseToTray)}",
             $"Theme: {ThemePalettes.All.First(p => p.Theme == s.Theme).DisplayName}",
             $"Widget: {widget}",

@@ -16,6 +16,8 @@ internal sealed class ReminderScheduler : IDisposable
     private readonly BillService _service;
     private readonly Dispatcher _dispatcher;
     private readonly DispatcherTimer _timer;
+    private readonly DispatcherTimer _again;
+    private readonly HashSet<string> _soonReasons = [];
     private bool _started;
     private bool _disposed;
 
@@ -25,6 +27,13 @@ internal sealed class ReminderScheduler : IDisposable
         _dispatcher = dispatcher;
         _timer = new DispatcherTimer(DispatcherPriority.Normal, dispatcher) { Interval = CheckInterval };
         _timer.Tick += (_, _) => CheckNow();
+        _again = new DispatcherTimer(DispatcherPriority.Normal, dispatcher) { Interval = TimeSpan.FromSeconds(10) };
+        _again.Tick += (_, _) =>
+        {
+            _again.Stop();
+            _soonReasons.Clear();
+            CheckNow();
+        };
     }
 
     /// <summary>Raised on the UI thread after every check, with any reminders that are due to be shown now.</summary>
@@ -86,22 +95,19 @@ internal sealed class ReminderScheduler : IDisposable
         }
     }
 
-    /// <summary>Checks now, and again a few seconds later in case the clock is still being synced.</summary>
+    /// <summary>
+    /// Checks now, and once more ten seconds after the last call in case the clock is still being synced. Windows says
+    /// "clock changed" several times in a row as the PC wakes: each reason is logged once until that second check.
+    /// </summary>
     private void CheckSoon(string reason)
     {
         _dispatcher.BeginInvoke(() =>
         {
             if (_disposed) return;
-            Log.Info($"Checking reminders: {reason}");
+            if (_soonReasons.Add(reason)) Log.Info($"Checking reminders: {reason}");
             CheckNow();
-
-            var again = new DispatcherTimer(DispatcherPriority.Normal, _dispatcher) { Interval = TimeSpan.FromSeconds(10) };
-            again.Tick += (_, _) =>
-            {
-                again.Stop();
-                CheckNow();
-            };
-            again.Start();
+            _again.Stop();
+            _again.Start();
         });
     }
 
@@ -110,6 +116,7 @@ internal sealed class ReminderScheduler : IDisposable
         if (_disposed) return;
         _disposed = true;
         _timer.Stop();
+        _again.Stop();
         if (_started)
         {
             SystemEvents.PowerModeChanged -= OnPowerModeChanged;
